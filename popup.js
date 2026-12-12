@@ -89,7 +89,9 @@ function scrape() {
     const max = /\/\s*(\d+(?:[.,]\d+)?)/.exec((cell?.textContent || "") + " " + table.tHead.rows[0].cells[col].textContent)?.[1];
     if (!isNaN(n) && (n < 0 || n > 100 || (max && parseFloat(max) !== 100))) aneh.push(npm);
     if (!isNaN(n)) map[npm] = Math.max(n, map[npm] ?? 0);
-    else if (/submitted for grading|in progress|overdue|not yet graded|requires grading/i.test(tr.textContent)) belum.add(npm);
+    // "No submission" dan "Draft (not submitted)" = tidak mengumpulkan (diisi 0), walau ada tulisan "overdue"
+    else if (!/no submission|draft \(not submitted\)/i.test(tr.textContent)
+      && /submitted for grading|in progress|overdue|not yet graded|requires grading/i.test(tr.textContent)) belum.add(npm);
   }
   return { map, total, aneh, belum: [...belum].filter(x => !(x in map)), title: document.title };
 }
