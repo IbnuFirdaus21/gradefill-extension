@@ -16,7 +16,7 @@ async function readGrades(file) {
   const head = rows[0].map(h => String(h).trim());
   const iE = head.indexOf("Email address"), iG = head.findIndex(h => h.startsWith("Grade"));
   if (iE < 0 || iG < 0) throw new Error(`${file.name}: kolom Email address / Grade tidak ada`);
-  const map = {}, belum = new Set(), aneh = [];
+  const map = {};
   for (const r of rows.slice(1)) {
     const npm = String(r[iE]).split("@")[0].trim();
     const n = parseFloat(String(r[iG]).replace(",", "."));
@@ -75,7 +75,7 @@ function scrape() {
   if ([...document.querySelectorAll(".pagination .page-item")].some(li => /^\s*([2-9]|\d{2,})\s*$|next|»/i.test(li.textContent))) return { error: "Daftarnya lebih dari 1 halaman. Ubah jumlah per halaman jadi All dulu." };
   const col = [...table.querySelectorAll("thead th")].findIndex(th => /^\s*(grade|nilai)/i.test(th.textContent));
   if (col < 0) return { error: "Kolom Grade tidak ditemukan." };
-  const map = {};
+  const map = {}, belum = new Set(), aneh = [];
   const seen = {};
   let total = 0;
   for (const tr of table.querySelectorAll("tbody tr")) {
