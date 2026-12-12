@@ -74,12 +74,24 @@ async function run({ write, tabId, url, overwrite }) {
       return text.replace(/\r/g, "").split("\n").map(l => l.split("\t"));
     };
 
-    // kolom B..G mulai baris 6
+    // baca dua kali, dan bandingkan seluruh tabel B..G
+    const norm = v => { const t = (v || "").trim(); return /^\d+([.,]\d+)?$/.test(t) ? String(parseFloat(t.replace(",", "."))) : t; };
+    const diff = (x, y) => {
+      const out = [];
+      for (let i = 0; i < Math.max(x.length, y.length); i++)
+        for (let c = 0; c < 6; c++)
+          if (norm(x[i]?.[c]) !== norm(y[i]?.[c])) out.push("BCDEFG"[c] + (i + 6));
+      return out;
+    };
     const rows = await copy("B6:G100");
+    await sleep(1000);
+    if (diff(rows, await copy("B6:G100")).length) throw new Error("tabel berubah saat dibaca (mungkin ada yang sedang mengedit)");
     const npms = rows.map(r => (r[0] || "").trim());
     let last = -1;
     npms.forEach((n, i) => { if (/^\d{8}$/.test(n)) last = i; });
     if (last < 0) throw new Error("NPM tidak ditemukan di kolom B");
+    const dobel = npms.filter((n, i) => /^\d{8}$/.test(n) && npms.indexOf(n) !== i);
+    if (dobel.length) throw new Error("NPM dobel di spreadsheet: " + dobel.join(", "));
 
     let report = `Tab ${sheetName}`;
     const plans = use.map(f => {
@@ -89,11 +101,13 @@ async function run({ write, tabId, url, overwrite }) {
       const values = npms.slice(0, last + 1).map((npm, i) => {
         if (!/^\d{8}$/.test(npm)) return null;
         if ((rows[i][f.col + 2] || "") !== "" && !overwrite) { ada++; return null; }
+        if (f.belum?.includes(npm)) return null; // belum dinilai
         if (!(npm in f.map)) { hilang.push(i + 6); return "0"; } // tidak mengerjakan
         return String(f.map[npm]).replace(".", ","); // format Indonesia
       });
       report += `\n${COLS[f.col]}: ${values.filter(v => v !== null).length} ${write ? "diisi" : "akan diisi"}, ${ada} sudah terisi, ${hilang.length} di antaranya 0 karena tidak ada di file` +
         (hilang.length ? ` (baris ${hilang.join(", ")})` : "");
+      if (f.belum?.length) report += `\n  belum dinilai, tidak diisi: ${f.belum.join(", ")}`;
       return { col: f.col, values };
     });
 
@@ -109,15 +123,20 @@ async function run({ write, tabId, url, overwrite }) {
           await sleep(80);
         }
       }
-      await sleep(1000);
-      const after = await copy(`D6:G${last + 6}`);
-      const same = plans.every(p => p.values.every((v, i) => v === null ||
-        parseFloat((after[i]?.[p.col] || "").replace(",", ".")) === parseFloat(v.replace(",", "."))));
-      report += same ? "\nSudah dicek: isi tabel cocok." : "\nAda yang tidak cocok. Periksa, atau tekan Ctrl+Z.";
+      const expected = npms.map((_, i) => [...(rows[i] || [])]);
+      rows.forEach((r, i) => { expected[i] = [...r]; });
+      plans.forEach(p => p.values.forEach((v, i) => { if (v !== null) expected[i][p.col + 2] = v; }));
+      const salah = new Set();
+      for (let k = 0; k < 2; k++) {
+        await sleep(2000);
+        diff(expected, await copy("B6:G100")).forEach(s => salah.add(s));
+      }
+      report += salah.size ? `\nPERIKSA, sel tidak sesuai: ${[...salah].join(", ")}. Tekan Ctrl+Z.`
+        : "\nLolos verifikasi 2 kali: semua sel sesuai, sel lain tidak berubah.";
     }
     await say(report);
   } catch (err) {
-    await say(`Gagal saat ${step}: ${err.message}`);
+    await say(`Gagal saat ${step}: ${err.message}` + (step.startsWith("mengetik") ? "\nSebagian sel mungkin sudah terisi, periksa atau Ctrl+Z." : ""));
   } finally {
     if (attached) await chrome.debugger.detach(target).catch(() => {});
     busy = false;

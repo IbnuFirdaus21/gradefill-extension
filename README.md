@@ -37,12 +37,13 @@ Ambil satu per satu. Semuanya tersimpan di extension walau popup ditutup.
 2. Klik ikon extension, lalu **Cek dulu**. Belum ada yang diisi, hanya laporan.
 3. Kalau sudah benar, klik **Isi nilai di tab ini**.
 4. Tunggu sampai selesai. Jangan klik atau mengetik di spreadsheet, dan jangan klik **Cancel** di bar "debugging".
-5. Klik ikon extension lagi. Kalau berhasil, tertulis **Sudah dicek: isi tabel cocok**.
+5. Klik ikon extension lagi. Kalau berhasil, tertulis **Lolos verifikasi 2 kali**.
 6. Cocokkan 2-3 nilai dengan web. Kalau salah, tekan **Ctrl+Z**.
 
 ## Perlu diingat
 
-- Mahasiswa yang tidak punya nilai **diisi 0**. Pastikan semua sudah dinilai dulu.
+- Mahasiswa yang tidak mengerjakan **diisi 0**. Yang sudah mengumpulkan tapi belum dinilai dibiarkan kosong.
+- Nilai dibaca 3 kali dari web dan isi spreadsheet diperiksa 2 kali. Tetap cocokkan beberapa nilai sendiri.
 - Sel yang sudah terisi tidak ditimpa, kecuali **Timpa nilai yang sudah ada** dicentang.
 - Kolom yang diisi: D = Posttest, E = Pretest, F = LA, G = K (nilai ACT).
 

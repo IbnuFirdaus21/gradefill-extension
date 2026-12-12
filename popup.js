@@ -16,7 +16,7 @@ async function readGrades(file) {
   const head = rows[0].map(h => String(h).trim());
   const iE = head.indexOf("Email address"), iG = head.findIndex(h => h.startsWith("Grade"));
   if (iE < 0 || iG < 0) throw new Error(`${file.name}: kolom Email address / Grade tidak ada`);
-  const map = {};
+  const map = {}, belum = new Set(), aneh = [];
   for (const r of rows.slice(1)) {
     const npm = String(r[iE]).split("@")[0].trim();
     const n = parseFloat(String(r[iG]).replace(",", "."));
@@ -86,22 +86,38 @@ function scrape() {
     const raw = cell?.querySelector('input[type="text"]')?.value || num.exec(cell?.textContent || "")?.[1]
       || /^\s*(\d+(?:[.,]\d+)?)\s*$/.exec(cell?.textContent || "")?.[1]; // tabel quiz: angka saja
     const n = parseFloat((raw || "").replace(",", "."));
+    const max = /\/\s*(\d+(?:[.,]\d+)?)/.exec((cell?.textContent || "") + " " + table.tHead.rows[0].cells[col].textContent)?.[1];
+    if (!isNaN(n) && (n < 0 || n > 100 || (max && parseFloat(max) !== 100))) aneh.push(npm);
     if (!isNaN(n)) map[npm] = Math.max(n, map[npm] ?? 0);
+    else if (/submitted for grading|in progress|overdue|not yet graded|requires grading/i.test(tr.textContent)) belum.add(npm);
   }
-  return { map, total, title: document.title };
+  return { map, total, aneh, belum: [...belum].filter(x => !(x in map)), title: document.title };
 }
 
 async function grab(col) {
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    const [{ result }] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: scrape });
-    if (result.error) throw new Error(result.error);
+    // baca halaman 3 kali, hasilnya harus sama persis
+    const reads = [];
+    for (let i = 1; i <= 3; i++) {
+      $("info").textContent = `Membaca halaman, cek ${i} dari 3...`;
+      const [{ result }] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: scrape });
+      if (result.error) throw new Error(result.error);
+      reads.push(result);
+      if (i < 3) await new Promise(r => setTimeout(r, 1200));
+    }
+    if (new Set(reads.map(r => JSON.stringify(r))).size > 1) throw new Error("Hasil 3 kali baca berbeda. Tunggu halaman selesai dimuat, lalu ambil lagi.");
+    const result = reads[0];
+    const jenis = [/post.?test/i, /pre.?test/i, /laporan.?akhir|\bLA\b/i, /activity|\bACT\b/i];
+    if (!jenis[col].test(result.title) && jenis.some(r => r.test(result.title))) throw new Error(`Halaman ini sepertinya bukan ${COLS[col]}: ${result.title}`);
+    if (result.aneh.length) throw new Error(`Nilai di luar skala 0-100 pada NPM ${result.aneh.join(", ")}. Tidak disimpan.`);
     const n = Object.keys(result.map).length;
     if (!n) throw new Error("Belum ada nilai yang terbaca di halaman ini.");
     files = files.filter(f => f.col !== col);
-    files.push({ name: `Web: ${result.title}`, map: result.map, col });
+    files.push({ name: `Web: ${result.title}`, map: result.map, belum: result.belum, col });
     await save(); render();
-    $("info").textContent = `${n} dari ${result.total} mahasiswa punya nilai. Sisanya akan diisi 0.`;
+    $("info").textContent = `Lolos cek 3 kali. ${n} dari ${result.total} mahasiswa punya nilai.` +
+      (result.belum.length ? `\nBelum dinilai (dibiarkan kosong): ${result.belum.join(", ")}` : "");
   } catch (err) { $("info").textContent = err.message; }
 }
 $("la").onclick = () => grab(2);
