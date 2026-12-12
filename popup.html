@@ -1,0 +1,23 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+body{width:320px;font:13px system-ui,sans-serif;padding:12px;margin:0}
+h1{font-size:15px;margin:0 0 8px}
+button{width:100%;padding:8px;margin-top:8px;border:0;border-radius:6px;cursor:pointer;background:#e5e7eb}
+#fill{background:#188038;color:#fff}
+.f{display:flex;gap:6px;margin-top:6px}.f span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+label{display:block;margin-top:8px}
+pre{white-space:pre-wrap;font:12px system-ui;max-height:220px;overflow:auto}
+</style></head><body>
+<h1>Isi Nilai Spreadsheet</h1>
+<input type="file" id="files" accept=".xlsx,.csv" multiple>
+<button id="post">Ambil nilai Posttest dari halaman web ini</button>
+<button id="pre">Ambil nilai Pretest dari halaman web ini</button>
+<button id="la">Ambil nilai LA dari halaman web ini</button>
+<button id="act">Ambil nilai ACT dari halaman web ini</button>
+<div id="list"></div>
+<label><input type="checkbox" id="overwrite"> Timpa nilai yang sudah ada</label>
+<button id="check">Cek dulu (tidak mengisi)</button>
+<button id="fill">Isi nilai di tab ini</button>
+<button id="clear">Hapus semua file</button>
+<pre id="info">Buka tab pertemuan di spreadsheet, lalu pilih file nilai.</pre>
+<script src="xlsx.full.min.js"></script><script src="popup.js"></script>
+</body></html>
