@@ -13,46 +13,64 @@ Extension Chrome untuk mengisi nilai praktikum dari web lab ke Google Sheets sec
 
 Folder itu jangan dihapus atau dipindah, nanti extension-nya hilang.
 
-## B. Ambil nilai dari web lab
+**Update dari versi 1.x:** ganti isi folder lama dengan yang baru, lalu klik ikon muat ulang di kartu GradeFill di `chrome://extensions`. Nilai yang tersimpan di versi lama harus diambil ulang.
 
-Klik ikon extension. Kalau masih ada nilai pertemuan sebelumnya, klik **Hapus semua file**.
+## B. Ambil nilai dari web lab
 
 **Pretest dan Posttest**
 
 1. Buka quiz-nya, masuk ke **Results**, lalu **Grades**.
-2. Isi **Page size** dengan `200`, klik **Show report**.
-3. Klik ikon extension, lalu **Ambil nilai Pretest** (atau **Posttest**, sesuai quiz yang dibuka).
+2. Di **Attempts from**, pilih **enrolled users who have, or have not, attempted the quiz**. Dengan begitu mahasiswa yang tidak ikut juga muncul dan otomatis diisi 0.
+3. Isi **Page size** dengan `200`, klik **Show report**.
+4. Klik ikon extension, lalu **Ambil** di baris Pretest atau Posttest.
 
 **LA (Laporan Akhir) dan ACT (Activity)**
 
 1. Buka tugasnya, klik **View all submissions**.
 2. Scroll ke bawah, ubah **Assignments per page** jadi **All**.
-3. Klik ikon extension, lalu **Ambil nilai LA** (atau **ACT**).
+3. Klik ikon extension, lalu **Ambil** di baris LA atau ACT.
 
-Ambil satu per satu. Semuanya tersimpan di extension walau popup ditutup.
+Kalau pertemuannya tidak terdeteksi, pilih sendiri (M1, M2, ...) di sebelah tombol Ambil. Semuanya tersimpan walau popup ditutup.
+
+Bisa juga lewat **Impor file**. Nama file harus memuat Pretest, Posttest, LA, atau ACT.
 
 ## C. Isi ke Google Sheets
 
 1. Buka spreadsheet nilai, klik tab pertemuannya (misalnya **M5**).
-2. Klik ikon extension, lalu **Cek dulu**. Belum ada yang diisi, hanya laporan.
-3. Kalau sudah benar, klik **Isi nilai di tab ini**.
-4. Tunggu sampai selesai. Jangan klik atau mengetik di spreadsheet, dan jangan klik **Cancel** di bar "debugging".
-5. Klik ikon extension lagi. Kalau berhasil, tertulis **Lolos verifikasi 2 kali**.
-6. Cocokkan 2-3 nilai dengan web. Kalau salah, tekan **Ctrl+Z**.
+2. Klik ikon extension, lalu **Cek dulu**. Belum ada yang diisi.
+3. Buka tiap baris pratinjau. Yang perlu dilihat ada di paling atas.
+4. Kalau sudah benar, klik **Isi ... sel**. Jangan sentuh spreadsheet atau klik **Cancel** di bar "debugging" sampai selesai.
+5. Cocokkan 2-3 nilai dengan web. Kalau salah, klik **Kembalikan pengisian terakhir**.
 
-## Perlu diingat
+## Aturan pengisian
 
-- Mahasiswa yang tidak mengerjakan **diisi 0**. Yang sudah mengumpulkan tapi belum dinilai dibiarkan kosong.
-- Nilai dibaca 3 kali dari web dan isi spreadsheet diperiksa 2 kali. Tetap cocokkan beberapa nilai sendiri.
-- Sel yang sudah terisi tidak ditimpa, kecuali **Timpa nilai yang sudah ada** dicentang.
+| Kondisi mahasiswa | Yang dilakukan |
+|---|---|
+| Punya nilai | Diisi |
+| Tercatat tidak mengumpulkan atau tidak ikut quiz | Diisi 0 |
+| Sudah mengumpulkan, belum dinilai | Dibiarkan kosong |
+| Statusnya tidak dikenali | Dibiarkan kosong, dilaporkan |
+| Tidak ada di data | Dibiarkan kosong, dilaporkan. Diisi 0 hanya kalau **Isi 0 untuk mahasiswa yang tidak ada di data** dicentang |
+| Selnya sudah terisi | Tidak diubah, kecuali **Timpa nilai yang sudah ada** dicentang |
+
+- 0 karena tidak mengerjakan tidak pernah menimpa nilai yang sudah ada.
 - Kolom yang diisi: D = Posttest, E = Pretest, F = LA, G = K (nilai ACT).
+- **Kembalikan** hanya mengubah sel yang isinya masih sama dengan yang diisi extension. Nilai lama disimpan sesuai yang tampil di sel, jadi rumus dan desimal yang tidak ditampilkan tidak ikut kembali.
+- Pemeriksaan di akhir memastikan isi sheet sama dengan pratinjau. Itu tidak bisa mendeteksi nilai yang memang salah di web.
+- Setelah selesai, klik **Hapus semua data** kalau komputernya dipakai bersama.
 
 ## Kalau error
 
 | Pesan | Yang harus dilakukan |
 |---|---|
-| Buka dulu tab M1 - M7 | Klik tab pertemuan di spreadsheet |
+| Buka dulu tab pertemuan | Klik tab M1, M2, ... di spreadsheet |
 | Daftarnya lebih dari 1 halaman | Ulangi langkah Page size atau per page di bagian B |
 | Tabel dengan email NPM tidak ditemukan | Pastikan kamu di halaman daftar nilai |
 | Tidak ada NPM yang cocok | Cek kelasnya, mungkin salah halaman |
+| Skala maksimalnya bukan 100 | Ubah skala nilainya di Moodle, lalu ambil lagi |
+| Nomor baris tidak cocok | Matikan filter dan tampilkan baris tersembunyi di spreadsheet |
 | Gagal saat memilih atau menyalin | Refresh spreadsheet, lalu coba lagi |
+
+## Untuk pengembang
+
+Aturan nilainya ada di `lib.js`. Setelah mengubahnya, jalankan `node --test`.

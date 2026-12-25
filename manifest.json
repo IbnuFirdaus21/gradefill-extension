@@ -1,18 +1,11 @@
 {
   "manifest_version": 3,
-  "name": "Isi Nilai Spreadsheet",
-  "version": "1.8",
-  "description": "Isi Posttest, Pretest, LA, K di Google Sheets dari file nilai.",
-  "permissions": [
-    "activeTab",
-    "debugger",
-    "scripting",
-    "storage"
-  ],
-  "action": {
-    "default_popup": "popup.html"
-  },
-  "background": {
-    "service_worker": "background.js"
-  }
+  "name": "GradeFill",
+  "version": "2.0",
+  "description": "Isi nilai Posttest, Pretest, LA, dan ACT dari Moodle ke Google Sheets.",
+  "minimum_chrome_version": "118",
+  "permissions": ["activeTab", "debugger", "scripting", "storage"],
+  "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "action": { "default_popup": "popup.html" },
+  "background": { "service_worker": "background.js" }
 }

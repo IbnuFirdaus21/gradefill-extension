@@ -1,128 +1,154 @@
 const $ = id => document.getElementById(id);
-const COLS = ["Posttest (D)", "Pretest (E)", "LA (F)", "K / ACT (G)"];
-let files = [];
-const save = () => chrome.storage.local.set({ files });
+const { COLS } = GF;
+let sumber = {}, status = null, cadangan = [];
 
-const guess = n =>
-  /pre.?test/i.test(n) ? 0 + 1 : /post.?test/i.test(n) ? 0 :
-  /(^|[_\- ])LA([_\- .]|$)/i.test(n) ? 2 :
-  /(^|[_\- ])ACT([_\- .]|$)|activity|aktivitas/i.test(n) ? 3 : /laporan.?akhir/i.test(n) ? 2 : -1;
+const buat = (tag, props = {}, ...anak) => { const e = Object.assign(document.createElement(tag), props); e.append(...anak); return e; };
+const info = teks => { $("info").textContent = teks; };
+const tabAktif = async () => (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
 
-async function readGrades(file) {
-  const data = /\.csv$/i.test(file.name)
-    ? XLSX.read(await file.text(), { type: "string", raw: true })
-    : XLSX.read(await file.arrayBuffer());
-  const rows = XLSX.utils.sheet_to_json(data.Sheets[data.SheetNames[0]], { header: 1, raw: false, defval: "" });
-  const head = rows[0].map(h => String(h).trim());
-  const iE = head.indexOf("Email address"), iG = head.findIndex(h => h.startsWith("Grade"));
-  if (iE < 0 || iG < 0) throw new Error(`${file.name}: kolom Email address / Grade tidak ada`);
-  const map = {};
-  for (const r of rows.slice(1)) {
-    const npm = String(r[iE]).split("@")[0].trim();
-    const n = parseFloat(String(r[iG]).replace(",", "."));
-    if (/^\d{8}$/.test(npm) && !isNaN(n)) map[npm] = Math.max(n, map[npm] ?? 0);
-  }
-  return map;
-}
+// Pratinjau tidak berlaku lagi begitu data atau opsi berubah
+const batalkanPratinjau = async () => { if (status?.fase === "pratinjau") await chrome.storage.local.set({ status: null }); };
+async function simpan() { await chrome.storage.local.set({ sumber }); await batalkanPratinjau(); gambar(); }
 
-function render() {
-  $("list").textContent = "";
-  files.forEach(item => {
-    const row = document.createElement("div"), label = document.createElement("span"), sel = document.createElement("select");
-    row.className = "f";
-    label.textContent = label.title = item.name;
-    sel.add(new Option("Pilih kolom", -1));
-    COLS.forEach((c, i) => sel.add(new Option(c, i)));
-    sel.value = item.col;
-    sel.onchange = () => { item.col = +sel.value; save(); };
-    row.append(label, sel); $("list").append(row);
-  });
-}
-
-$("files").onchange = async e => {
-  try {
-    for (const f of [...e.target.files]) {
-      const item = { name: f.name, map: await readGrades(f), col: guess(f.name) };
-      files = files.filter(x => x.name !== item.name && (item.col < 0 || x.col !== item.col));
-      files.push(item);
-    }
-    await save(); render();
-    $("info").textContent = "File tersimpan. Cek pilihan kolomnya.";
-  } catch (err) { $("info").textContent = err.message; }
-  e.target.value = "";
+const ringkas = data => {
+  const n = GF.jumlah(data);
+  return [`${n.nilai} nilai`, n.nol && `${n.nol} tidak mengerjakan`, n.belum && `${n.belum} belum dinilai`, n.ragu && `${n.ragu} status tidak jelas`].filter(Boolean).join(", ");
 };
 
-$("clear").onclick = () => { files = []; save(); render(); };
-
-async function start(write) {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  chrome.runtime.sendMessage({ write, tabId: tab.id, url: tab.url, overwrite: $("overwrite").checked });
-}
-$("check").onclick = () => start(false);
-$("fill").onclick = () => start(true);
-
-chrome.storage.onChanged.addListener(c => { if (c.report) $("info").textContent = c.report.newValue; });
-chrome.storage.local.get(["files", "report"]).then(s => {
-  files = s.files || []; render();
-  if (s.report) $("info").textContent = s.report;
-});
-
-// dijalankan di halaman daftar pengumpulan Moodle
-function scrape() {
-  const num = /(\d+(?:[.,]\d+)?)\s*\/\s*\d+(?:[.,]\d+)?/;
-  const table = [...document.querySelectorAll("table")].find(t => /\d{8}@/.test(t.textContent));
-  if (!table) return { error: "Tabel dengan email NPM tidak ditemukan. Buka halaman View all submissions (LA/ACT) atau Results > Grades (quiz)." };
-  if ([...document.querySelectorAll(".pagination .page-item")].some(li => /^\s*([2-9]|\d{2,})\s*$|next|»/i.test(li.textContent))) return { error: "Daftarnya lebih dari 1 halaman. Ubah jumlah per halaman jadi All dulu." };
-  const col = [...table.querySelectorAll("thead th")].findIndex(th => /^\s*(grade|nilai)/i.test(th.textContent));
-  if (col < 0) return { error: "Kolom Grade tidak ditemukan." };
-  const map = {}, belum = new Set(), aneh = [];
-  const seen = {};
-  let total = 0;
-  for (const tr of table.querySelectorAll("tbody tr")) {
-    const npm = /(\d{8})@/.exec(tr.textContent)?.[1];
-    if (!npm) continue;
-    if (!(npm in seen)) { seen[npm] = 1; total++; }
-    const cell = tr.cells[col];
-    const raw = cell?.querySelector('input[type="text"]')?.value || num.exec(cell?.textContent || "")?.[1]
-      || /^\s*(\d+(?:[.,]\d+)?)\s*$/.exec(cell?.textContent || "")?.[1]; // tabel quiz: angka saja
-    const n = parseFloat((raw || "").replace(",", "."));
-    const max = /\/\s*(\d+(?:[.,]\d+)?)/.exec((cell?.textContent || "") + " " + table.tHead.rows[0].cells[col].textContent)?.[1];
-    if (!isNaN(n) && (n < 0 || n > 100 || (max && parseFloat(max) !== 100))) aneh.push(npm);
-    if (!isNaN(n)) map[npm] = Math.max(n, map[npm] ?? 0);
-    // "No submission" dan "Draft (not submitted)" = tidak mengumpulkan (diisi 0), walau ada tulisan "overdue"
-    else if (!/no submission|draft \(not submitted\)/i.test(tr.textContent)
-      && /submitted for grading|in progress|overdue|not yet graded|requires grading/i.test(tr.textContent)) belum.add(npm);
-  }
-  return { map, total, aneh, belum: [...belum].filter(x => !(x in map)), title: document.title };
-}
-
-async function grab(col) {
-  try {
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    // baca halaman 3 kali, hasilnya harus sama persis
-    const reads = [];
-    for (let i = 1; i <= 3; i++) {
-      $("info").textContent = `Membaca halaman, cek ${i} dari 3...`;
-      const [{ result }] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: scrape });
-      if (result.error) throw new Error(result.error);
-      reads.push(result);
-      if (i < 3) await new Promise(r => setTimeout(r, 1200));
+function gambar() {
+  const sibuk = status?.fase === "jalan";
+  $("sumber").replaceChildren(...COLS.map((c, col) => {
+    const s = sumber[col];
+    const isi = buat("div", {}, buat("small", { textContent: s ? ringkas(s.data) : "Belum diambil", title: s?.nama || "" }));
+    let pilih = "";
+    if (s) {
+      pilih = buat("select", { className: s.pertemuan ? "" : "kurang", disabled: sibuk, onchange: e => { if (e.target.value === "hapus") delete sumber[col]; else s.pertemuan = +e.target.value || null; info(""); simpan(); } });
+      pilih.setAttribute("aria-label", `Pertemuan untuk ${c.nama}`);
+      pilih.add(new Option("Pilih M", ""));
+      for (let i = 1; i <= Math.max(16, s.pertemuan || 0); i++) pilih.add(new Option("M" + i, i));
+      pilih.add(new Option("Hapus", "hapus"));
+      pilih.value = s.pertemuan || "";
     }
-    if (new Set(reads.map(r => JSON.stringify(r))).size > 1) throw new Error("Hasil 3 kali baca berbeda. Tunggu halaman selesai dimuat, lalu ambil lagi.");
-    const result = reads[0];
-    const jenis = [/post.?test/i, /pre.?test/i, /laporan.?akhir|\bLA\b/i, /activity|\bACT\b/i];
-    if (!jenis[col].test(result.title) && jenis.some(r => r.test(result.title))) throw new Error(`Halaman ini sepertinya bukan ${COLS[col]}: ${result.title}`);
-    if (result.aneh.length) throw new Error(`Nilai di luar skala 0-100 pada NPM ${result.aneh.join(", ")}. Tidak disimpan.`);
-    const n = Object.keys(result.map).length;
-    if (!n) throw new Error("Belum ada nilai yang terbaca di halaman ini.");
-    files = files.filter(f => f.col !== col);
-    files.push({ name: `Web: ${result.title}`, map: result.map, belum: result.belum, col });
-    await save(); render();
-    $("info").textContent = `Lolos cek 3 kali. ${n} dari ${result.total} mahasiswa punya nilai.` +
-      (result.belum.length ? `\nBelum dinilai (dibiarkan kosong): ${result.belum.join(", ")}` : "");
-  } catch (err) { $("info").textContent = err.message; }
+    const ambil = buat("button", { textContent: s ? "Ambil ulang" : "Ambil", disabled: sibuk, onclick: () => ambilWeb(col) });
+    ambil.setAttribute("aria-label", `${ambil.textContent} nilai ${c.nama} dari halaman ini`);
+    return buat("div", { className: "s" }, buat("b", { textContent: c.nama }), isi, pilih || buat("span"), ambil);
+  }));
+  for (const id of ["cek", "timpa", "absen", "hapus", "berkas"]) $(id).disabled = sibuk;
+  gambarStatus();
+  const u = cadangan[cadangan.length - 1];
+  $("kembali").hidden = !u || sibuk;
+  if (u) $("kembali").textContent = `Kembalikan pengisian terakhir (${u.tab}, ${u.sel.length} sel)`;
 }
-$("la").onclick = () => grab(2);
-$("act").onclick = () => grab(3);
-$("post").onclick = () => grab(0);
-$("pre").onclick = () => grab(1);
+
+const KET = {
+  "isi": "nilai dari web", "timpa": "menimpa nilai lama", "sudah-sama": "sudah sesuai", "nol": "tidak mengerjakan",
+  "absen-nol": "tidak ada di data, diisi 0", "absen": "tidak ada di data", "belum": "belum dinilai", "ragu": "status tidak jelas",
+  "beda": "sudah terisi, beda dengan web", "nol-ditahan": "tidak mengerjakan, tapi nilainya sudah ada"
+};
+// yang perlu dilihat manusia ditaruh paling atas
+const PERHATIAN = ["timpa", "beda", "nol-ditahan", "ragu", "absen", "absen-nol", "belum", "nol"];
+const urutan = x => { const i = PERHATIAN.indexOf(x.ket); return i < 0 ? 99 : i; };
+
+function gambarStatus() {
+  const h = $("hasil");
+  h.hidden = !status;
+  if (!status) return h.replaceChildren();
+  const pesan = (teks, kelas = "") => buat("p", { className: "pesan " + kelas, textContent: teks });
+  if (status.fase === "jalan") {
+    const isi = [pesan(status.teks)];
+    if (status.n) isi.push(buat("progress", { max: status.n, value: status.i }));
+    if (status.bisaStop) isi.push(buat("button", { textContent: "Hentikan", onclick: () => chrome.runtime.sendMessage({ aksi: "berhenti" }) }));
+    return h.replaceChildren(...isi);
+  }
+  if (status.fase !== "pratinjau") return h.replaceChildren(pesan(status.teks, status.fase));
+
+  const isi = [buat("h2", { textContent: `Pratinjau ${status.tab}` })];
+  if (status.teks) isi.push(pesan(status.teks, "awas"));
+  for (const p of status.plans) {
+    const hit = {};
+    p.sel.forEach(x => { hit[x.ket] = (hit[x.ket] || 0) + 1; });
+    const n = p.sel.filter(x => x.baru !== null).length;
+    if (p.cocok < p.total / 2) isi.push(pesan(`${COLS[p.col].nama}: hanya ${p.cocok} dari ${p.total} mahasiswa ada di data. Pastikan kelasnya benar dan tidak ada filter.`, "awas"));
+    const baris = [...p.sel].sort((a, b) => urutan(a) - urutan(b)).map(x => buat("tr", { className: ["timpa", "beda", "nol-ditahan", "ragu", "absen", "absen-nol"].includes(x.ket) ? "awas" : "" },
+      buat("td", { className: "n", textContent: x.sel }),
+      buat("td", {}, x.mhs || x.npm, ...(x.mhs ? [buat("small", { textContent: x.npm })] : [])),
+      buat("td", { className: "n", textContent: x.baru === null ? x.lama || "kosong" : `${x.lama || "kosong"} → ${x.baru}` }),
+      buat("td", { textContent: KET[x.ket] + (x.sumber ? ` (${x.sumber})` : "") })));
+    isi.push(buat("details", {},
+      buat("summary", {}, buat("b", { textContent: `${COLS[p.col].nama}: ${n} sel akan diisi` }),
+        buat("small", { textContent: Object.keys(hit).sort((a, b) => urutan({ ket: a }) - urutan({ ket: b })).map(k => `${hit[k]} ${KET[k]}`).join("; ") })),
+      buat("div", { className: "tabel" }, buat("table", {},
+        buat("thead", {}, buat("tr", {}, ...["Sel", "Mahasiswa", "Nilai", "Alasan"].map(t => buat("th", { textContent: t })))), buat("tbody", {}, ...baris)))));
+  }
+  isi.push(buat("button", { id: "isi", className: "utama", textContent: status.n ? `Isi ${status.n} sel di ${status.tab}` : "Tidak ada yang perlu diisi", disabled: !status.n, onclick: () => mulai("isi") }));
+  h.replaceChildren(...isi);
+}
+
+// Satu sumber per kolom. Jenis dan pertemuan ditebak dari judul; kalau ragu, pengguna yang memilih.
+async function ambilWeb(col) {
+  try {
+    info("Membaca halaman...");
+    const tab = await tabAktif(), target = { tabId: tab.id };
+    await chrome.scripting.executeScript({ target, files: ["lib.js", "scrape.js"] });
+    const baca = async () => (await chrome.scripting.executeScript({ target, func: () => bacaMoodle() }))[0].result;
+    const r = await baca();
+    if (r.error) throw new Error(r.error);
+    await new Promise(ok => setTimeout(ok, 1000));
+    if (JSON.stringify(r) !== JSON.stringify(await baca())) throw new Error("Halaman masih berubah. Tunggu selesai dimuat, lalu ambil lagi.");
+    if (r.salah.length) throw new Error("Tidak disimpan. " + r.salah.slice(0, 5).join("; "));
+    const jenis = GF.COLS.map((c, i) => c.pola.test(r.title) ? i : -1).filter(i => i >= 0);
+    if (jenis.length && !jenis.includes(col)) throw new Error(`Halaman ini sepertinya bukan ${COLS[col].nama}: ${r.title}`);
+    if (!Object.keys(r.data).length) throw new Error("Tidak ada mahasiswa yang terbaca di halaman ini.");
+    const pertemuan = GF.pertemuan(r.title) ?? GF.pertemuan(r.konteks);
+    sumber[col] = { nama: r.title, data: r.data, pertemuan };
+    await simpan();
+    info([`${COLS[col].nama}: ${Object.keys(r.data).length} mahasiswa terbaca.`,
+      !jenis.length && `Jenisnya tidak tertulis di judul halaman, pastikan ini memang ${COLS[col].nama}.`,
+      !pertemuan && "Pertemuannya tidak terdeteksi, pilih dulu di sebelah kanan.",
+      r.grup && `Grup yang tampil: ${r.grup}.`, r.saring && `Filter aktif: ${r.saring}. Mahasiswa di luar filter tidak terbaca.`].filter(Boolean).join("\n"));
+  } catch (err) { info(err.message); }
+}
+
+$("berkas").onchange = async e => {
+  const pesan = [];
+  for (const f of [...e.target.files]) {
+    try {
+      const col = GF.jenis(f.name);
+      if (col < 0) throw new Error("jenis nilainya tidak jelas. Tambahkan Posttest, Pretest, LA, atau ACT di nama file.");
+      const buku = /\.csv$/i.test(f.name) ? XLSX.read(await f.text(), { type: "string", raw: true }) : XLSX.read(await f.arrayBuffer());
+      const r = GF.dariFile(XLSX.utils.sheet_to_json(buku.Sheets[buku.SheetNames[0]], { header: 1, raw: false, defval: "" }));
+      if (!Object.keys(r.data).length) throw new Error("tidak ada NPM yang terbaca.");
+      sumber[col] = { nama: f.name, data: r.data, pertemuan: GF.pertemuan(f.name) };
+      pesan.push(`${f.name}: masuk ke ${COLS[col].nama}.` + (r.skalaDiketahui ? "" : " Skala nilainya tidak tertulis, pastikan 0-100."));
+    } catch (err) { pesan.push(`${f.name}: ${err.message}`); }
+  }
+  e.target.value = "";
+  await simpan();
+  info(pesan.join("\n"));
+};
+
+$("hapus").onclick = async () => {
+  sumber = {};
+  await chrome.storage.local.set({ sumber, status: null });
+  gambar(); info("Data nilai dihapus.");
+};
+$("timpa").onchange = $("absen").onchange = batalkanPratinjau;
+
+async function mulai(aksi) {
+  const tab = await tabAktif();
+  chrome.runtime.sendMessage({ aksi, tabId: tab.id, url: tab.url, timpa: $("timpa").checked, absenNol: $("absen").checked, sidik: status?.sidik });
+}
+$("cek").onclick = () => mulai("cek");
+$("kembali").onclick = () => mulai("kembalikan");
+
+chrome.storage.onChanged.addListener(c => {
+  if (c.status) status = c.status.newValue || null;
+  if (c.cadangan) cadangan = c.cadangan.newValue || [];
+  if (c.status || c.cadangan) gambar();
+});
+chrome.storage.local.get(["sumber", "status", "cadangan"]).then(s => {
+  sumber = s.sumber || {}; status = s.status || null; cadangan = s.cadangan || [];
+  if (status?.fase === "pratinjau") { $("timpa").checked = status.opsi.timpa; $("absen").checked = status.opsi.absenNol; }
+  chrome.storage.local.remove(["files", "report"]); // data versi 1.x
+  gambar();
+});
