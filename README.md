@@ -46,6 +46,11 @@ Bisa juga lewat **Impor file**. Nama file harus memuat Pretest, Posttest, LA, at
 
 ## C. Isi ke Google Sheets
 
+> [!IMPORTANT]
+> **Baru pertama kali pakai versi 2.1? Coba dulu di salinan spreadsheet.** Versi ini sudah lulus tes otomatis, tapi belum dicoba di web lab dan spreadsheet nilai yang asli.
+>
+> Di Google Sheets, klik **File**, lalu **Make a copy** (Buat salinan). Jalankan langkah di bawah di salinan itu dan cocokkan hasilnya dengan web. Kalau sudah benar, baru pakai di spreadsheet yang asli.
+
 1. Buka spreadsheet nilai, klik tab pertemuannya (misalnya **M5**).
 2. Klik ikon extension, lalu **Cek dulu**. Belum ada yang diisi.
 3. Buka tiap baris pratinjau. Yang perlu dilihat ada di paling atas.
