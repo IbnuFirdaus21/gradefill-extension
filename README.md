@@ -1,5 +1,9 @@
 # GradeFill
 
+## Tentang
+
+Extension Chrome untuk mengisi nilai praktikum dari web lab ke Google Sheets secara otomatis. Tidak perlu ketik satu-satu.
+
 ## Video cara install
 
 https://github.com/user-attachments/assets/46cf21b6-1e4f-4c1d-9d6a-b5df016d57ca
@@ -7,10 +11,6 @@ https://github.com/user-attachments/assets/46cf21b6-1e4f-4c1d-9d6a-b5df016d57ca
 ## Video cara pakai
 
 https://github.com/user-attachments/assets/1aa0949e-4055-4605-ba33-264e94486faa
-
-## Tentang
-
-Extension Chrome untuk mengisi nilai praktikum dari web lab ke Google Sheets secara otomatis. Tidak perlu ketik satu-satu.
 
 ## A. Pasang (cukup sekali)
 
