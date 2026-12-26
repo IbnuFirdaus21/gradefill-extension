@@ -136,9 +136,15 @@ $("berkas").onchange = async e => {
 $("hapus").onclick = async () => {
   sumber = {};
   await chrome.storage.local.set({ sumber, status: null });
+  await chrome.storage.session.remove("opsi");
+  $("timpa").checked = $("absen").checked = false;
   gambar(); info("Data nilai dihapus.");
 };
-$("timpa").onchange = $("absen").onchange = batalkanPratinjau;
+// Popup tertutup tiap pindah tab, jadi centang disimpan sampai Chrome ditutup
+$("timpa").onchange = $("absen").onchange = async () => {
+  await chrome.storage.session.set({ opsi: { timpa: $("timpa").checked, absenNol: $("absen").checked } });
+  await batalkanPratinjau();
+};
 
 async function mulai(aksi) {
   const tab = await tabAktif();
@@ -152,9 +158,11 @@ chrome.storage.onChanged.addListener(c => {
   if (c.cadangan) cadangan = c.cadangan.newValue || [];
   if (c.status || c.cadangan) gambar();
 });
-chrome.storage.local.get(["sumber", "status", "cadangan"]).then(s => {
+Promise.all([chrome.storage.local.get(["sumber", "status", "cadangan"]), chrome.storage.session.get("opsi")]).then(([s, { opsi }]) => {
   sumber = s.sumber || {}; status = s.status || null; cadangan = s.cadangan || [];
-  if (status?.fase === "pratinjau") { $("timpa").checked = status.opsi.timpa; $("absen").checked = status.opsi.absenNol; }
+  // pratinjau harus tampil dengan opsi yang dipakai saat membuatnya
+  const o = status?.fase === "pratinjau" ? status.opsi : opsi;
+  if (o) { $("timpa").checked = o.timpa; $("absen").checked = o.absenNol; }
   chrome.storage.local.remove(["files", "report"]); // data versi 1.x
   gambar();
 });
