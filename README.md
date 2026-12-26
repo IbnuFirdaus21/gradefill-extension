@@ -8,13 +8,13 @@ The extension's buttons and messages are in Indonesian. This guide shows them as
 
 ## Video: how to install
 
-https://github.com/user-attachments/assets/1d5faba3-d349-47d3-a1f7-0b13b2576669
+https://github.com/user-attachments/assets/fc45c9a0-e564-4042-b44b-ed7a2f10830d
 
 ## Video: how to use
 
-https://github.com/user-attachments/assets/94912fbe-7cbc-40d9-b81d-ac820d74e91f
+https://github.com/user-attachments/assets/3ebcd8c9-799a-4f82-9054-51218b481649
 
-Both videos have Indonesian captions and no sound.
+Both videos have English captions and no sound. GradeFill's own buttons are shown in Indonesian, as they appear in the extension.
 
 ## A. Install (only once)
 
