@@ -117,3 +117,8 @@ test("server tidak bisa ditanya: tetap jalan, tapi dilaporkan", async () => {
   const { st } = await jalankan({ server: "mati" });
   eq.equal(st.fase, "selesai"); eq.match(st.teks, /tidak bisa ditanya/);
 });
+test("selisih menyebutkan apa yang dibaca tiap cara", () => {
+  const d = { 12345601: { s: "nilai", v: 80 }, 12345602: { s: "nol" } };
+  CEK.cocokkan(d, new Map([["12345601", "tanpa-kolom"]]));
+  eq.deepEqual([d[12345601].dibaca, d[12345602].dibaca], [[80, "kolom tidak ketemu"], ["tidak mengerjakan", "mahasiswa tidak ketemu"]]);
+});

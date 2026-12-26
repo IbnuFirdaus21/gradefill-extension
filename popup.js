@@ -85,7 +85,9 @@ function gambarStatus() {
   h.replaceChildren(...isi);
 }
 
-const pesanSelisih = npm => npm.length ? `${npm.length} mahasiswa dibaca berbeda oleh dua cara baca, jadi tidak akan diisi. Cek manual: ${npm.slice(0, 5).join(", ")}${npm.length > 5 ? ", ..." : ""}.` : "";
+// Apa yang dibaca tiap cara ikut ditulis, supaya penyebabnya kelihatan
+const pesanSelisih = (npm, data) => npm.length ? `${npm.length} mahasiswa dibaca berbeda oleh dua cara baca, jadi tidak akan diisi. Cek manual:\n` +
+  npm.slice(0, 5).map(n => `${n}: ${data[n].dibaca.join(" / ")}`).join("\n") + (npm.length > 5 ? `\ndan ${npm.length - 5} lainnya` : "") : "";
 
 // Satu sumber per kolom. Jenis dan pertemuan ditebak dari judul; kalau ragu, pengguna yang memilih.
 async function ambilWeb(col) {
@@ -105,7 +107,7 @@ async function ambilWeb(col) {
     const pertemuan = GF.pertemuan(r.title) ?? GF.pertemuan(r.konteks);
     sumber[col] = { nama: r.title, data: r.data, pertemuan };
     await simpan();
-    info([`${COLS[col].nama}: ${Object.keys(r.data).length} mahasiswa terbaca.`, pesanSelisih(r.selisih),
+    info([`${COLS[col].nama}: ${Object.keys(r.data).length} mahasiswa terbaca.`, pesanSelisih(r.selisih, r.data),
       !jenis.length && `Jenisnya tidak tertulis di judul halaman, pastikan ini memang ${COLS[col].nama}.`,
       !pertemuan && "Pertemuannya tidak terdeteksi, pilih dulu di sebelah kanan.",
       r.grup && `Grup yang tampil: ${r.grup}.`, r.saring && `Filter aktif: ${r.saring}. Mahasiswa di luar filter tidak terbaca.`].filter(Boolean).join("\n"));
@@ -123,7 +125,7 @@ $("berkas").onchange = async e => {
       const r = GF.dariFile(rows), selisih = CEK.cocokkan(r.data, CEK.bacaTabel(rows));
       if (!Object.keys(r.data).length) throw new Error("tidak ada NPM yang terbaca.");
       sumber[col] = { nama: f.name, data: r.data, pertemuan: GF.pertemuan(f.name) };
-      pesan.push(`${f.name}: masuk ke ${COLS[col].nama}.` + (r.skalaDiketahui ? "" : " Skala nilainya tidak tertulis, pastikan 0-100.") + (selisih.length ? " " + pesanSelisih(selisih) : ""));
+      pesan.push(`${f.name}: masuk ke ${COLS[col].nama}.` + (r.skalaDiketahui ? "" : " Skala nilainya tidak tertulis, pastikan 0-100.") + (selisih.length ? " " + pesanSelisih(selisih, r.data) : ""));
     } catch (err) { pesan.push(`${f.name}: ${err.message}`); }
   }
   e.target.value = "";

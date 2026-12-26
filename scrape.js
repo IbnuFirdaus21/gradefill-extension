@@ -8,7 +8,12 @@ var bacaMoodle = () => {
   const huruf = [...document.querySelectorAll(".initialbar .page-item.active")].map(li => rapi(li).replace(/\(.*\)/, "").trim()).find(t => /^[A-Z]$/.test(t));
   if (huruf) return { error: `Daftar sedang disaring huruf "${huruf}". Klik All pada First name dan Last name dulu.` };
 
-  const kepala = [...table.tHead.rows[0].cells].map(rapi);
+  // Moodle menempelkan teks tersembunyi ke judul tanpa spasi: "Grade" + "Sort by Grade Ascending"
+  const kepala = [...table.tHead.rows[0].cells].map(c => {
+    const salinan = c.cloneNode(true);
+    salinan.querySelectorAll(".accesshide, .sr-only, .visually-hidden, .commands").forEach(e => e.remove());
+    return rapi(salinan);
+  });
   const kol = kepala.findIndex(h => /^(grade|nilai)/i.test(h));
   if (kol < 0) return { error: "Kolom Grade tidak ditemukan." };
   // judul kolom bisa berisi ikon urut/sembunyikan, jadi cukup cocok di awal

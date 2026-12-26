@@ -42,7 +42,7 @@ var CEK = (() => {
     const hasil = new Map();
     for (const [npm, xs] of catatan) {
       const n = xs.filter(x => typeof x === "number");
-      hasil.set(npm, n.length ? Math.max(...n) : xs.every(x => x === "nol") ? "nol" : "kosong");
+      hasil.set(npm, xs.includes("tanpa-kolom") ? "tanpa-kolom" : n.length ? Math.max(...n) : xs.every(x => x === "nol") ? "nol" : "kosong");
     }
     return hasil;
   }
@@ -50,7 +50,22 @@ var CEK = (() => {
   const kataAwal = t => (String(t).toLowerCase().match(/[a-z]+/) || [""])[0];
   const berskala = t => /\/\s*\d/.test(t);
 
-  // Halaman Moodle: mulai dari teks email, lalu cari sel yang letaknya di layar tepat di bawah judul kolom
+  // Halaman Moodle: mulai dari teks email, lalu cari sel berlabel kolom yang sama dengan judulnya.
+  // Moodle memberi kelas c0, c1, ... pada judul dan sel. Kalau labelnya tidak ada, pakai posisi di layar.
+  const label = el => [...el.classList].find(k => k[0] === "c" && k.length > 1 && angka2(k.slice(1)) !== null);
+  const MENU = "del, script, style, label, select, [role=menu], .moodle-actionmenu, .action-menu, .dropdown-menu, .accesshide, .sr-only, .visually-hidden";
+  // Hanya tulisan milik sel itu sendiri; menu seperti "Edit submission" bukan status
+  function tulisan(el) {
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), out = [];
+    while (w.nextNode()) { const m = w.currentNode.parentElement.closest(MENU); if (!m || !el.contains(m)) out.push(w.currentNode.data); }
+    return out.join(" ").trim();
+  }
+  // Judul kolom = tulisan pertama saja. Sesudahnya Moodle menempelkan "Sort by ..." tanpa spasi.
+  const judulKolom = h => {
+    const w = document.createTreeWalker(h, NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) if (w.currentNode.data.trim()) return w.currentNode.data;
+    return "";
+  };
   function bacaHalaman() {
     const catatan = new Map(), sudah = new Set();
     const jalan = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -61,21 +76,21 @@ var CEK = (() => {
       if (!tr || sudah.has(tr)) continue;
       sudah.add(tr);
       const judul = [...tr.closest("table").querySelectorAll("thead th, thead td")];
-      const kepala = kata => judul.find(h => kata.includes(kataAwal(h.textContent)));
+      const kepala = kata => judul.find(h => kata.includes(kataAwal(judulKolom(h))));
       const di = h => {
         if (!h) return null;
-        const a = h.getBoundingClientRect(), x = a.left + a.width / 2;
-        const kena = [...tr.children].filter(c => { const b = c.getBoundingClientRect(); return b.width > 0 && b.left <= x && x < b.right; });
+        const k = label(h), a = h.getBoundingClientRect(), x = a.left + a.width / 2;
+        const kena = [...tr.children].filter(c => {
+          if (k) return c.classList.contains(k);
+          const b = c.getBoundingClientRect(); return b.width > 0 && b.left <= x && x < b.right;
+        });
         return kena.length === 1 ? kena[0] : null;
       };
-      const teks = el => {
-        if (!el) return "";
-        const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), out = [...el.querySelectorAll("input[type=text]")].map(i => i.value);
-        while (w.nextNode()) if (!w.currentNode.parentElement.closest("del")) out.push(w.currentNode.data);
-        return out.join(" ");
-      };
-      const hG = kepala(["grade", "nilai"]), hS = kepala(["status", "state", "keadaan"]), sel = di(hG);
-      catat(catatan, npm, sel ? tafsir({ nilai: teks(sel), status: teks(hS ? di(hS) : tr), quiz: berskala(hG.textContent), adaStatus: !!hS }) : "kosong");
+      const hG = kepala(["grade", "nilai"]), hS = kepala(["status", "state", "keadaan"]), sel = di(hG), selS = hS ? di(hS) : tr;
+      if (!sel || !selS) { catat(catatan, npm, "tanpa-kolom"); continue; }
+      // Kotak isian (quick grading) menang atas tulisan di sekitarnya
+      const kotak = sel.querySelector("input[type=text], input[type=number]");
+      catat(catatan, npm, tafsir({ nilai: kotak ? kotak.value : tulisan(sel), status: tulisan(selS), quiz: berskala(hG.textContent), adaStatus: !!hS }));
     }
     return simpulkan(catatan);
   }
@@ -94,13 +109,14 @@ var CEK = (() => {
     return simpulkan(catatan);
   }
 
+  const SEBUT = { nol: "tidak mengerjakan", kosong: "belum ada nilai", belum: "belum dinilai", ragu: "status tidak jelas", "tanpa-kolom": "kolom tidak ketemu", absen: "mahasiswa tidak ketemu" };
   // Yang tidak disepakati kedua pembaca ditandai "selisih", sehingga selnya tidak pernah diisi
   function cocokkan(data, kedua) {
     const beda = [];
     for (const npm of new Set([...Object.keys(data), ...kedua.keys()])) {
       const a = data[npm], b = kedua.get(npm);
       const sama = a && b !== undefined && (a.s === "nilai" ? typeof b === "number" && dekat(a.v, b) : b === (a.s === "nol" ? "nol" : "kosong"));
-      if (!sama) { beda.push(npm); data[npm] = { s: "selisih" }; }
+      if (!sama) { beda.push(npm); data[npm] = { s: "selisih", dibaca: [a ? SEBUT[a.s] || a.v : SEBUT.absen, typeof b === "number" ? b : SEBUT[b] || SEBUT.absen] }; }
     }
     return beda;
   }

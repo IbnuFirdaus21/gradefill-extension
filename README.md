@@ -51,7 +51,7 @@ You can also use **Impor file** (Import file). The file name must contain Pretes
 ## C. Fill in Google Sheets
 
 > [!IMPORTANT]
-> **First time using version 2.1? Try it on a copy of your spreadsheet first.** This version passes its automated tests, but it has not been tried on the real lab website and grade spreadsheet yet.
+> **First time using version 2.1? Try it on a copy of your spreadsheet first.** Reading grades works on the real lab website, but filling has not been confirmed on a real grade spreadsheet yet.
 >
 > In Google Sheets, click **File**, then **Make a copy**. Follow the steps below on the copy and compare the result with the website. Once it is correct, use it on the real spreadsheet.
 
@@ -83,7 +83,7 @@ Every stage is checked in two ways that use separate code, so a mistake in one i
 
 | Stage | First method | Second method | If they differ |
 |---|---|---|---|
-| Reading the grades | Column order in the table | Cell position on screen (website) or column contents (file) | That student is not filled in and is placed at the top of the preview |
+| Reading the grades | Column order in the table | Moodle's own column labels (website) or column contents (file) | That student is not filled in and is placed at the top of the preview |
 | Planning what to fill | From the data to the cells | From the cells traced back to the data | Nothing is filled in |
 | Before and after filling | What the screen shows | The data on Google's server | Before: nothing is filled in. After: the cells are reported |
 

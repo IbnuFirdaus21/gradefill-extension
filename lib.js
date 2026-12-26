@@ -149,7 +149,7 @@ var GF = (() => {
         }
         // 0 karena tidak mengerjakan tidak pernah menimpa nilai yang sudah ada
         else if (nol) { if (lama === "") { x.baru = "0"; x.ket = d.s === "nol" ? "nol" : "absen-nol"; } else x.ket = sama(lama, 0) ? "sudah-sama" : "nol-ditahan"; }
-        else x.ket = d.s;
+        else { x.ket = d.s; if (d.dibaca) x.sumber = d.dibaca.join(" / "); }
         sel.push(x);
       });
       return { col, nama, cocok, total: valid.length, sel };
