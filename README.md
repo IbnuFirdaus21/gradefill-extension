@@ -1,106 +1,110 @@
 # GradeFill
 
-## Tentang
+## About
 
-Extension Chrome untuk mengisi nilai praktikum dari web lab ke Google Sheets secara otomatis. Tidak perlu ketik satu-satu.
+A Chrome extension that fills lab grades from the lab website (Moodle) into Google Sheets automatically. No more typing them in one by one.
 
-## Video cara install
+The extension's buttons and messages are in Indonesian. This guide shows them as they appear, with the English meaning in brackets.
+
+## Video: how to install
 
 https://github.com/user-attachments/assets/46cf21b6-1e4f-4c1d-9d6a-b5df016d57ca
 
-## Video cara pakai
+## Video: how to use
 
 https://github.com/user-attachments/assets/1aa0949e-4055-4605-ba33-264e94486faa
 
-## A. Pasang (cukup sekali)
+Both videos have Indonesian captions and no sound.
 
-1. Di halaman GitHub ini, klik tombol hijau **Code**, lalu **Download ZIP**.
-2. Cari file ZIP-nya di folder Downloads, klik kanan, pilih **Extract All**.
-3. Buka Chrome, ketik `chrome://extensions` di kolom alamat, lalu Enter.
-4. Nyalakan **Developer mode** (pojok kanan atas).
-5. Klik **Load unpacked**, lalu pilih folder hasil extract (yang di dalamnya ada file `manifest.json`).
-6. Klik ikon puzzle di kanan atas Chrome, lalu klik pin di sebelah nama extension supaya ikonnya selalu muncul.
+## A. Install (only once)
 
-Folder itu jangan dihapus atau dipindah, nanti extension-nya hilang.
+1. On this GitHub page, click the green **Code** button, then **Download ZIP**.
+2. Find the ZIP in your Downloads folder, right-click it, and choose **Extract All**.
+3. Open Chrome, type `chrome://extensions` in the address bar, and press Enter.
+4. Turn on **Developer mode** (top right corner).
+5. Click **Load unpacked**, then choose the extracted folder (the one that contains `manifest.json`).
+6. Click the puzzle icon at the top right of Chrome, then click the pin next to the extension's name so its icon is always visible.
 
-**Update dari versi 1.x:** ganti isi folder lama dengan yang baru, lalu klik ikon muat ulang di kartu GradeFill di `chrome://extensions`. Nilai yang tersimpan di versi lama harus diambil ulang.
+Do not delete or move that folder, or the extension will disappear.
 
-## B. Ambil nilai dari web lab
+**Updating from version 1.x:** replace the contents of the old folder with the new files, then click the reload icon on the GradeFill card in `chrome://extensions`. Grades saved by the old version have to be collected again.
 
-**Pretest dan Posttest**
+## B. Get the grades from the lab website
 
-1. Buka quiz-nya, masuk ke **Results**, lalu **Grades**.
-2. Di **Attempts from**, pilih **enrolled users who have, or have not, attempted the quiz**. Dengan begitu mahasiswa yang tidak ikut juga muncul dan otomatis diisi 0.
-3. Isi **Page size** dengan `200`, klik **Show report**.
-4. Klik ikon extension, lalu **Ambil** di baris Pretest atau Posttest.
+**Pretest and Posttest**
 
-**LA (Laporan Akhir) dan ACT (Activity)**
+1. Open the quiz, go to **Results**, then **Grades**.
+2. Under **Attempts from**, choose **enrolled users who have, or have not, attempted the quiz**. This way, students who did not take the quiz are listed too and get a 0 automatically.
+3. Set **Page size** to `200` and click **Show report**.
+4. Click the extension icon, then **Ambil** (Get) on the Pretest or Posttest row.
 
-1. Buka tugasnya, klik **View all submissions**.
-2. Scroll ke bawah, ubah **Assignments per page** jadi **All**.
-3. Klik ikon extension, lalu **Ambil** di baris LA atau ACT.
+**LA (final report) and ACT (activity)**
 
-Kalau pertemuannya tidak terdeteksi, pilih sendiri (M1, M2, ...) di sebelah tombol Ambil. Semuanya tersimpan walau popup ditutup.
+1. Open the assignment and click **View all submissions**.
+2. Scroll down and change **Assignments per page** to **All**.
+3. Click the extension icon, then **Ambil** (Get) on the LA or ACT row.
 
-Bisa juga lewat **Impor file**. Nama file harus memuat Pretest, Posttest, LA, atau ACT.
+If the meeting number is not detected, choose it yourself (M1, M2, ...) next to the Ambil button. Everything stays saved even if you close the popup.
 
-## C. Isi ke Google Sheets
+You can also use **Impor file** (Import file). The file name must contain Pretest, Posttest, LA, or ACT.
+
+## C. Fill in Google Sheets
 
 > [!IMPORTANT]
-> **Baru pertama kali pakai versi 2.1? Coba dulu di salinan spreadsheet.** Versi ini sudah lulus tes otomatis, tapi belum dicoba di web lab dan spreadsheet nilai yang asli.
+> **First time using version 2.1? Try it on a copy of your spreadsheet first.** This version passes its automated tests, but it has not been tried on the real lab website and grade spreadsheet yet.
 >
-> Di Google Sheets, klik **File**, lalu **Make a copy** (Buat salinan). Jalankan langkah di bawah di salinan itu dan cocokkan hasilnya dengan web. Kalau sudah benar, baru pakai di spreadsheet yang asli.
+> In Google Sheets, click **File**, then **Make a copy**. Follow the steps below on the copy and compare the result with the website. Once it is correct, use it on the real spreadsheet.
 
-1. Buka spreadsheet nilai, klik tab pertemuannya (misalnya **M5**).
-2. Klik ikon extension, lalu **Cek dulu**. Belum ada yang diisi.
-3. Buka tiap baris pratinjau. Yang perlu dilihat ada di paling atas.
-4. Kalau sudah benar, klik **Isi ... sel**. Jangan sentuh spreadsheet atau klik **Cancel** di bar "debugging" sampai selesai.
-5. Cocokkan 2-3 nilai dengan web. Kalau salah, klik **Kembalikan pengisian terakhir**.
+1. Open the grade spreadsheet and click the tab for the meeting (for example **M5**).
+2. Click the extension icon, then **Cek dulu** (Check first). Nothing is filled in yet.
+3. Open each row of the preview. Anything that needs your attention is at the top.
+4. If everything looks right, click **Isi ... sel** (Fill ... cells). Do not touch the spreadsheet or click **Cancel** on the "debugging" bar until it is done.
+5. Compare 2-3 grades with the website. If something is wrong, click **Kembalikan pengisian terakhir** (Undo the last fill).
 
-## Aturan pengisian
+## Filling rules
 
-| Kondisi mahasiswa | Yang dilakukan |
+| Student's situation | What happens |
 |---|---|
-| Punya nilai | Diisi |
-| Tercatat tidak mengumpulkan atau tidak ikut quiz | Diisi 0 |
-| Sudah mengumpulkan, belum dinilai | Dibiarkan kosong |
-| Statusnya tidak dikenali | Dibiarkan kosong, dilaporkan |
-| Tidak ada di data | Dibiarkan kosong, dilaporkan. Diisi 0 hanya kalau **Isi 0 untuk mahasiswa yang tidak ada di data** dicentang |
-| Selnya sudah terisi | Tidak diubah, kecuali **Timpa nilai yang sudah ada** dicentang |
+| Has a grade | Filled in |
+| Recorded as not submitted or did not take the quiz | Filled with 0 |
+| Submitted, not graded yet | Left empty |
+| Status not recognized | Left empty and reported |
+| Not in the data | Left empty and reported. Filled with 0 only if **Isi 0 untuk mahasiswa yang tidak ada di data** (Fill 0 for students not in the data) is ticked |
+| Cell already has a value | Not changed, unless **Timpa nilai yang sudah ada** (Overwrite existing grades) is ticked |
 
-- 0 karena tidak mengerjakan tidak pernah menimpa nilai yang sudah ada.
-- Kolom yang diisi: D = Posttest, E = Pretest, F = LA, G = K (nilai ACT).
-- **Kembalikan** hanya mengubah sel yang isinya masih sama dengan yang diisi extension. Nilai lama disimpan sesuai yang tampil di sel, jadi rumus dan desimal yang tidak ditampilkan tidak ikut kembali.
-- Setelah selesai, klik **Hapus semua data** kalau komputernya dipakai bersama.
+- A 0 for missing work never overwrites an existing grade.
+- Columns filled: D = Posttest, E = Pretest, F = LA, G = K (ACT grade).
+- **Kembalikan** (Undo) only changes cells that still contain what the extension filled in. Old values are saved as they were displayed in the cell, so formulas and hidden decimals are not restored.
+- When you are done, click **Hapus semua data** (Delete all data) if you share the computer.
 
-## Pemeriksaan dua cara
+## Two independent checks
 
-Tiap tahap diperiksa dengan dua cara yang kodenya terpisah, supaya kesalahan di satu cara ketahuan oleh cara lainnya.
+Every stage is checked in two ways that use separate code, so a mistake in one is caught by the other.
 
-| Tahap | Cara pertama | Cara kedua | Kalau berbeda |
+| Stage | First method | Second method | If they differ |
 |---|---|---|---|
-| Membaca nilai | Urutan kolom di tabel | Posisi sel di layar (web) atau isi kolom (file) | Mahasiswa itu tidak diisi dan ditaruh paling atas di pratinjau |
-| Menyusun isian | Dari data ke sel | Dari sel ditelusuri balik ke data | Tidak ada yang diisi |
-| Sebelum dan sesudah mengisi | Isi layar | Data di server Google | Sebelum: tidak ada yang diisi. Sesudah: selnya dilaporkan |
+| Reading the grades | Column order in the table | Cell position on screen (website) or column contents (file) | That student is not filled in and is placed at the top of the preview |
+| Planning what to fill | From the data to the cells | From the cells traced back to the data | Nothing is filled in |
+| Before and after filling | What the screen shows | The data on Google's server | Before: nothing is filled in. After: the cells are reported |
 
-- Kalau server Google tidak bisa ditanya, pengisian tetap jalan dengan isi layar saja, dan itu ditulis di hasilnya.
-- Nilai yang memang salah di web tidak bisa terdeteksi.
+- If Google's server cannot be reached, filling continues using only what the screen shows, and the result says so.
+- A grade that is wrong on the website itself cannot be detected.
 
-## Kalau error
+## Troubleshooting
 
-| Pesan | Yang harus dilakukan |
-|---|---|
-| Buka dulu tab pertemuan | Klik tab M1, M2, ... di spreadsheet |
-| Daftarnya lebih dari 1 halaman | Ulangi langkah Page size atau per page di bagian B |
-| Tabel dengan email NPM tidak ditemukan | Pastikan kamu di halaman daftar nilai |
-| Tidak ada NPM yang cocok | Cek kelasnya, mungkin salah halaman |
-| Skala maksimalnya bukan 100 | Ubah skala nilainya di Moodle, lalu ambil lagi |
-| Nomor baris tidak cocok | Matikan filter dan tampilkan baris tersembunyi di spreadsheet |
-| Dibaca berbeda oleh dua cara baca | Lihat nilai mahasiswa itu di web, lalu isi manual |
-| Isi layar dan data server berbeda | Refresh spreadsheet, lalu coba lagi |
-| Pemeriksa kedua tidak setuju dengan rencana | Jangan diisi. Ambil ulang nilainya, dan laporkan kalau masih muncul |
-| Gagal saat memilih atau menyalin | Refresh spreadsheet, lalu coba lagi |
+| Message | Meaning | What to do |
+|---|---|---|
+| Buka dulu tab pertemuan | Open the meeting tab first | Click the M1, M2, ... tab in the spreadsheet |
+| Daftarnya lebih dari 1 halaman | The list has more than one page | Repeat the Page size or per page step in section B |
+| Tabel dengan email NPM tidak ditemukan | No table with student ID (NPM) emails was found | Make sure you are on the grade list page |
+| Tidak ada NPM yang cocok | No matching student IDs | Check the class, you may be on the wrong page |
+| Skala maksimalnya ..., bukan 100 | The maximum grade is not 100 | Change the grade scale in Moodle, then get the grades again |
+| Dibaca berbeda oleh dua cara baca | The two reading methods disagree | Check that student's grade on the website and fill it in by hand |
+| Isi layar dan data server berbeda | The screen and the server data differ | Refresh the spreadsheet and try again |
+| Pemeriksa kedua tidak setuju dengan rencana | The second check rejected the plan | Do not fill. Get the grades again, and report it if it keeps happening |
+| Nomor baris tidak cocok | Row numbers do not match | Turn off filters and show hidden rows in the spreadsheet |
+| Gagal saat memilih atau menyalin | Selecting or copying failed | Refresh the spreadsheet and try again |
 
-## Untuk pengembang
+## For developers
 
-Aturan nilainya ada di `lib.js`, pemeriksa keduanya di `cek.js`. Kalau aturan berubah, ubah keduanya secara terpisah dan jangan saling memakai fungsi. Setelah itu jalankan `node --test`.
+The grading rules are in `lib.js`, and the second check is in `cek.js`. If a rule changes, update both separately and do not let them share functions. Then run `node --test`.
