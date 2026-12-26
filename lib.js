@@ -85,7 +85,7 @@ var GF = (() => {
   }
 
   const jumlah = data => {
-    const n = { nilai: 0, belum: 0, ragu: 0, nol: 0 };
+    const n = { nilai: 0, belum: 0, ragu: 0, nol: 0, selisih: 0 };
     for (const d of Object.values(data)) n[d.s]++;
     return n;
   };

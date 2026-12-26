@@ -66,8 +66,20 @@ Bisa juga lewat **Impor file**. Nama file harus memuat Pretest, Posttest, LA, at
 - 0 karena tidak mengerjakan tidak pernah menimpa nilai yang sudah ada.
 - Kolom yang diisi: D = Posttest, E = Pretest, F = LA, G = K (nilai ACT).
 - **Kembalikan** hanya mengubah sel yang isinya masih sama dengan yang diisi extension. Nilai lama disimpan sesuai yang tampil di sel, jadi rumus dan desimal yang tidak ditampilkan tidak ikut kembali.
-- Pemeriksaan di akhir memastikan isi sheet sama dengan pratinjau. Itu tidak bisa mendeteksi nilai yang memang salah di web.
 - Setelah selesai, klik **Hapus semua data** kalau komputernya dipakai bersama.
+
+## Pemeriksaan dua cara
+
+Tiap tahap diperiksa dengan dua cara yang kodenya terpisah, supaya kesalahan di satu cara ketahuan oleh cara lainnya.
+
+| Tahap | Cara pertama | Cara kedua | Kalau berbeda |
+|---|---|---|---|
+| Membaca nilai | Urutan kolom di tabel | Posisi sel di layar (web) atau isi kolom (file) | Mahasiswa itu tidak diisi dan ditaruh paling atas di pratinjau |
+| Menyusun isian | Dari data ke sel | Dari sel ditelusuri balik ke data | Tidak ada yang diisi |
+| Sebelum dan sesudah mengisi | Isi layar | Data di server Google | Sebelum: tidak ada yang diisi. Sesudah: selnya dilaporkan |
+
+- Kalau server Google tidak bisa ditanya, pengisian tetap jalan dengan isi layar saja, dan itu ditulis di hasilnya.
+- Nilai yang memang salah di web tidak bisa terdeteksi.
 
 ## Kalau error
 
@@ -79,8 +91,11 @@ Bisa juga lewat **Impor file**. Nama file harus memuat Pretest, Posttest, LA, at
 | Tidak ada NPM yang cocok | Cek kelasnya, mungkin salah halaman |
 | Skala maksimalnya bukan 100 | Ubah skala nilainya di Moodle, lalu ambil lagi |
 | Nomor baris tidak cocok | Matikan filter dan tampilkan baris tersembunyi di spreadsheet |
+| Dibaca berbeda oleh dua cara baca | Lihat nilai mahasiswa itu di web, lalu isi manual |
+| Isi layar dan data server berbeda | Refresh spreadsheet, lalu coba lagi |
+| Pemeriksa kedua tidak setuju dengan rencana | Jangan diisi. Ambil ulang nilainya, dan laporkan kalau masih muncul |
 | Gagal saat memilih atau menyalin | Refresh spreadsheet, lalu coba lagi |
 
 ## Untuk pengembang
 
-Aturan nilainya ada di `lib.js`. Setelah mengubahnya, jalankan `node --test`.
+Aturan nilainya ada di `lib.js`, pemeriksa keduanya di `cek.js`. Kalau aturan berubah, ubah keduanya secara terpisah dan jangan saling memakai fungsi. Setelah itu jalankan `node --test`.

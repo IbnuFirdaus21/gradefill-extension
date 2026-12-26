@@ -17,7 +17,8 @@ var bacaMoodle = () => {
 
   const data = {}, salah = [];
   for (const tr of table.querySelectorAll("tbody tr")) {
-    const npm = /(?:^|\D)(\d{8})@/.exec(tr.textContent)?.[1];
+    // per sel, supaya angka di sel sebelahnya tidak menempel ke NPM
+    const npm = [...tr.cells].map(c => /(?:^|\D)(\d{8})@/.exec(c.textContent)?.[1]).find(Boolean);
     if (!npm) continue;
     const cell = tr.cells[kol], teks = rapi(cell);
     const nilai = GF.angka(cell?.querySelector('input[type="text"]')?.value || /(\d+(?:[.,]\d+)?)\s*\/\s*\d/.exec(teks)?.[1] || teks);

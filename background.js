@@ -1,6 +1,7 @@
-importScripts("lib.js");
+importScripts("lib.js", "cek.js");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const RANGE = "B6:G100";
+const TANPA_SERVER = "\nServer Google tidak bisa ditanya, jadi pemeriksaan ini hanya memakai isi layar.";
 let jalan = false, stop = false;
 
 // status = { fase: "jalan" | "pratinjau" | "selesai" | "gagal", teks, i, n, tab, plans, sidik }
@@ -51,7 +52,7 @@ async function run({ aksi, tabId, url, timpa, absenNol, sidik }) {
     await chrome.debugger.attach(target, "1.3");
     attached = true;
     const cdp = (method, params) => chrome.debugger.sendCommand(target, method, params);
-    const js = async expression => (await cdp("Runtime.evaluate", { expression, returnByValue: true })).result.value;
+    const js = async expression => (await cdp("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true })).result.value;
     await cdp("Emulation.setFocusEmulationEnabled", { enabled: true });
     await sleep(800); // bar "debugging" menggeser halaman
 
@@ -106,6 +107,28 @@ async function run({ aksi, tabId, url, timpa, absenNol, sidik }) {
       return out;
     };
 
+    // Jalur kedua: tanya server Google langsung, tidak lewat clipboard. null kalau servernya tidak bisa ditanya.
+    const server = async range => CEK.uraiServer(await js(`(async()=>{try{
+      const alamat=location.pathname.match(/^\\/spreadsheets\\/(?:u\\/\\d+\\/)?d\\/[^/]+/)[0];
+      const r=await fetch(alamat+"/gviz/tq?headers=0&tqx=out:json&sheet=${encodeURIComponent(tab)}&range=${range}",{cache:"no-store",signal:AbortSignal.timeout(10000)});
+      return r.ok?await r.text():""}catch{return ""}})()`) || "");
+    // Server bisa tertinggal beberapa detik, jadi dicoba beberapa kali. Kolom yang isinya campuran angka dan teks
+    // sebagian dikosongkan server, jadi baris yang masih beda ditanyakan sendiri-sendiri.
+    const cocokServer = async (banding, coba) => {
+      let isi, salah;
+      for (let k = 0; k < coba; k++) {
+        if (k) await sleep(1500);
+        if (!(isi = await server(RANGE))) return null;
+        if (!(salah = banding(isi)).length) return { isi, salah };
+      }
+      for (const i of new Set(salah.map(x => x.i))) {
+        const satu = await server(`B${i + GF.BARIS_AWAL}:G${i + GF.BARIS_AWAL}`);
+        if (!satu) return null;
+        satu.forEach((v, npm) => isi.set(npm, v));
+      }
+      return { isi, salah: banding(isi) };
+    };
+
     const rows = await copy(RANGE);
     await sleep(600);
     if (beda(rows, await copy(RANGE)).length) throw new Error("tabel berubah saat dibaca (mungkin ada yang sedang mengedit)");
@@ -115,6 +138,12 @@ async function run({ aksi, tabId, url, timpa, absenNol, sidik }) {
     const jangkar = "B" + (akhir + GF.BARIS_AWAL);
     if ((await copy(jangkar))[0][0].trim() !== rows[akhir][0].trim())
       throw new Error("nomor baris tidak cocok. Matikan filter dan tampilkan baris yang tersembunyi, lalu coba lagi");
+
+    step = "mencocokkan dengan server Google";
+    await say({ fase: "jalan", teks: "Mencocokkan dengan data di server Google..." });
+    const awal = await cocokServer(isi => CEK.bandingLayar(rows, isi), 3);
+    if (awal?.salah.length && aksi !== "kembalikan")
+      throw new Error(`isi layar dan data server berbeda di ${awal.salah.slice(0, 8).map(x => x.sel).join(", ")}. Belum ada yang diisi. Refresh spreadsheet, lalu coba lagi`);
 
     // Isi daftar sel [{ sel, i, c, baru }], urut per kolom. Tiap sel dipastikan posisinya sebelum diketik.
     const tulis = async (daftar, kata) => {
@@ -140,17 +169,22 @@ async function run({ aksi, tabId, url, timpa, absenNol, sidik }) {
         kini = { c: x.c, i: x.i + 1 };
       }
     };
-    // Dua kali baca ulang: sel yang ditulis harus sesuai, sel lain tidak boleh berubah
+    // Dua cara: salinan layar, lalu data di server. Sel yang ditulis harus sesuai, sel lain tidak boleh berubah.
+    // Kalau server tidak bisa ditanya, layar dibaca dua kali dan hal itu dilaporkan.
     const periksa = async daftar => {
       const harap = rows.map(r => [...r]), ditulis = new Set();
       daftar.forEach(x => { harap[x.i][x.c] = x.baru; ditulis.add(x.i + "," + x.c); });
       const salah = new Set();
-      for (let k = 0; k < 2; k++) {
-        await say({ fase: "jalan", teks: `Memeriksa hasil (${k + 1}/2)...` });
+      const layar = async () => {
         await sleep(1500);
         beda(harap, await copy(RANGE), (a, b, i, c) => ditulis.has(i + "," + c) ? GF.samaTampil(a, b) : GF.sama(a, b)).forEach(s => salah.add(s));
-      }
-      return [...salah];
+      };
+      await say({ fase: "jalan", teks: "Memeriksa hasil (1/2): isi layar..." });
+      await layar();
+      await say({ fase: "jalan", teks: "Memeriksa hasil (2/2): data di server Google..." });
+      const akhir = awal && await cocokServer(isi => CEK.bandingHasil(rows, daftar, awal.isi, isi), 6);
+      if (akhir) akhir.salah.forEach(x => salah.add(x.sel)); else await layar();
+      return { salah: [...salah], catatan: akhir ? "" : TANPA_SERVER };
     };
 
     if (aksi === "kembalikan") {
@@ -158,31 +192,33 @@ async function run({ aksi, tabId, url, timpa, absenNol, sidik }) {
       const bisa = undo.sel.filter(x => GF.samaTampil(x.baru, rows[x.i]?.[x.c]) && (rows[x.i]?.[0] || "").trim() === x.npm);
       const daftar = bisa.map(x => ({ ...x, baru: x.lama }));
       await tulis(daftar, "Mengembalikan");
-      const salah = await periksa(daftar);
+      const { salah, catatan } = await periksa(daftar);
       if (!salah.length) await chrome.storage.local.set({ cadangan: cadangan.slice(0, -1) });
       // sel yang masih berisi nilai lama memang belum sempat terisi, bukan diubah orang
       const lewat = undo.sel.filter(x => !bisa.includes(x) && !GF.sama(x.lama, rows[x.i]?.[x.c])).length;
       await say({ fase: salah.length ? "gagal" : "selesai", teks: `${daftar.length} sel di ${tab} dikembalikan.` +
-        (lewat ? ` ${lewat} sel dilewati karena isinya sudah berbeda dari yang diisi.` : "") + (salah.length ? `\nPeriksa: ${salah.join(", ")}` : "") });
+        (lewat ? ` ${lewat} sel dilewati karena isinya sudah berbeda dari yang diisi.` : "") + (salah.length ? `\nPeriksa: ${salah.join(", ")}` : "") + catatan });
       return;
     }
 
     step = "menyusun rencana";
     const plans = GF.rencana(rows, pakai, { timpa, absenNol }), sidikBaru = GF.sidik(plans);
+    const cacat = CEK.periksaRencana(rows, pakai, plans, { timpa, absenNol });
+    if (cacat.length) throw new Error(`pemeriksa kedua tidak setuju dengan rencana di ${cacat.slice(0, 8).join(", ")}. Belum ada yang diisi`);
     const daftar = plans.flatMap(p => p.sel.filter(x => x.baru !== null).map(x => ({ sel: x.sel, i: x.i, c: p.col + 2, npm: x.npm, lama: x.lama, baru: x.baru })));
     if (aksi === "cek" || sidik !== sidikBaru) {
       await say({ fase: "pratinjau", tab, tabId, id, plans, sidik: sidikBaru, n: daftar.length, opsi: { timpa, absenNol },
-        teks: aksi === "cek" ? "" : "Isi spreadsheet atau data berubah sejak dicek. Belum ada yang diisi, periksa lagi pratinjaunya." });
+        teks: aksi === "cek" ? (awal ? "" : TANPA_SERVER.trim()) : "Isi spreadsheet atau data berubah sejak dicek. Belum ada yang diisi, periksa lagi pratinjaunya." });
       return;
     }
     if (!daftar.length) throw new Error("Tidak ada sel yang perlu diisi.");
     // Cadangan disimpan sebelum mengetik, supaya tetap ada kalau prosesnya putus di tengah
     await chrome.storage.local.set({ cadangan: [...cadangan, { id, tab, waktu: Date.now(), sel: daftar }].slice(-10) });
     await tulis(daftar, "Mengisi");
-    const salah = await periksa(daftar);
+    const { salah, catatan } = await periksa(daftar);
     await say(salah.length
-      ? { fase: "gagal", teks: `Sel yang tidak sesuai: ${salah.join(", ")}.\nPeriksa sel itu, atau klik Kembalikan.` }
-      : { fase: "selesai", teks: `${daftar.length} sel di ${tab} terisi sesuai pratinjau, dan sel lain tidak berubah. Cocokkan 2-3 nilai dengan web.` });
+      ? { fase: "gagal", teks: `Sel yang tidak sesuai: ${salah.join(", ")}.\nPeriksa sel itu, atau klik Kembalikan.${catatan}` }
+      : { fase: "selesai", teks: `${daftar.length} sel di ${tab} terisi sesuai pratinjau, dan sel lain tidak berubah. Cocokkan 2-3 nilai dengan web.${catatan}` });
   } catch (err) {
     await say({ fase: "gagal", teks: (step === "memulai" ? "" : `Gagal saat ${step}: `) + err.message + (mulaiTulis ? "\nSebagian sel sudah terisi. Klik Kembalikan untuk membatalkannya." : "") });
   } finally {

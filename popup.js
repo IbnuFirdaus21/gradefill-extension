@@ -12,7 +12,7 @@ async function simpan() { await chrome.storage.local.set({ sumber }); await bata
 
 const ringkas = data => {
   const n = GF.jumlah(data);
-  return [`${n.nilai} nilai`, n.nol && `${n.nol} tidak mengerjakan`, n.belum && `${n.belum} belum dinilai`, n.ragu && `${n.ragu} status tidak jelas`].filter(Boolean).join(", ");
+  return [`${n.nilai} nilai`, n.nol && `${n.nol} tidak mengerjakan`, n.belum && `${n.belum} belum dinilai`, n.ragu && `${n.ragu} status tidak jelas`, n.selisih && `${n.selisih} beda hasil baca`].filter(Boolean).join(", ");
 };
 
 function gambar() {
@@ -43,10 +43,11 @@ function gambar() {
 const KET = {
   "isi": "nilai dari web", "timpa": "menimpa nilai lama", "sudah-sama": "sudah sesuai", "nol": "tidak mengerjakan",
   "absen-nol": "tidak ada di data, diisi 0", "absen": "tidak ada di data", "belum": "belum dinilai", "ragu": "status tidak jelas",
+  "selisih": "dua cara baca berbeda, tidak diisi",
   "beda": "sudah terisi, beda dengan web", "nol-ditahan": "tidak mengerjakan, tapi nilainya sudah ada"
 };
 // yang perlu dilihat manusia ditaruh paling atas
-const PERHATIAN = ["timpa", "beda", "nol-ditahan", "ragu", "absen", "absen-nol", "belum", "nol"];
+const PERHATIAN = ["selisih", "timpa", "beda", "nol-ditahan", "ragu", "absen", "absen-nol", "belum", "nol"];
 const urutan = x => { const i = PERHATIAN.indexOf(x.ket); return i < 0 ? 99 : i; };
 
 function gambarStatus() {
@@ -69,7 +70,7 @@ function gambarStatus() {
     p.sel.forEach(x => { hit[x.ket] = (hit[x.ket] || 0) + 1; });
     const n = p.sel.filter(x => x.baru !== null).length;
     if (p.cocok < p.total / 2) isi.push(pesan(`${COLS[p.col].nama}: hanya ${p.cocok} dari ${p.total} mahasiswa ada di data. Pastikan kelasnya benar dan tidak ada filter.`, "awas"));
-    const baris = [...p.sel].sort((a, b) => urutan(a) - urutan(b)).map(x => buat("tr", { className: ["timpa", "beda", "nol-ditahan", "ragu", "absen", "absen-nol"].includes(x.ket) ? "awas" : "" },
+    const baris = [...p.sel].sort((a, b) => urutan(a) - urutan(b)).map(x => buat("tr", { className: ["selisih", "timpa", "beda", "nol-ditahan", "ragu", "absen", "absen-nol"].includes(x.ket) ? "awas" : "" },
       buat("td", { className: "n", textContent: x.sel }),
       buat("td", {}, x.mhs || x.npm, ...(x.mhs ? [buat("small", { textContent: x.npm })] : [])),
       buat("td", { className: "n", textContent: x.baru === null ? x.lama || "kosong" : `${x.lama || "kosong"} → ${x.baru}` }),
@@ -84,13 +85,15 @@ function gambarStatus() {
   h.replaceChildren(...isi);
 }
 
+const pesanSelisih = npm => npm.length ? `${npm.length} mahasiswa dibaca berbeda oleh dua cara baca, jadi tidak akan diisi. Cek manual: ${npm.slice(0, 5).join(", ")}${npm.length > 5 ? ", ..." : ""}.` : "";
+
 // Satu sumber per kolom. Jenis dan pertemuan ditebak dari judul; kalau ragu, pengguna yang memilih.
 async function ambilWeb(col) {
   try {
     info("Membaca halaman...");
     const tab = await tabAktif(), target = { tabId: tab.id };
-    await chrome.scripting.executeScript({ target, files: ["lib.js", "scrape.js"] });
-    const baca = async () => (await chrome.scripting.executeScript({ target, func: () => bacaMoodle() }))[0].result;
+    await chrome.scripting.executeScript({ target, files: ["lib.js", "cek.js", "scrape.js"] });
+    const baca = async () => (await chrome.scripting.executeScript({ target, func: () => { const r = bacaMoodle(); return r.error ? r : { ...r, selisih: CEK.cocokkan(r.data, CEK.bacaHalaman()) }; } }))[0].result;
     const r = await baca();
     if (r.error) throw new Error(r.error);
     await new Promise(ok => setTimeout(ok, 1000));
@@ -102,7 +105,7 @@ async function ambilWeb(col) {
     const pertemuan = GF.pertemuan(r.title) ?? GF.pertemuan(r.konteks);
     sumber[col] = { nama: r.title, data: r.data, pertemuan };
     await simpan();
-    info([`${COLS[col].nama}: ${Object.keys(r.data).length} mahasiswa terbaca.`,
+    info([`${COLS[col].nama}: ${Object.keys(r.data).length} mahasiswa terbaca.`, pesanSelisih(r.selisih),
       !jenis.length && `Jenisnya tidak tertulis di judul halaman, pastikan ini memang ${COLS[col].nama}.`,
       !pertemuan && "Pertemuannya tidak terdeteksi, pilih dulu di sebelah kanan.",
       r.grup && `Grup yang tampil: ${r.grup}.`, r.saring && `Filter aktif: ${r.saring}. Mahasiswa di luar filter tidak terbaca.`].filter(Boolean).join("\n"));
@@ -116,10 +119,11 @@ $("berkas").onchange = async e => {
       const col = GF.jenis(f.name);
       if (col < 0) throw new Error("jenis nilainya tidak jelas. Tambahkan Posttest, Pretest, LA, atau ACT di nama file.");
       const buku = /\.csv$/i.test(f.name) ? XLSX.read(await f.text(), { type: "string", raw: true }) : XLSX.read(await f.arrayBuffer());
-      const r = GF.dariFile(XLSX.utils.sheet_to_json(buku.Sheets[buku.SheetNames[0]], { header: 1, raw: false, defval: "" }));
+      const rows = XLSX.utils.sheet_to_json(buku.Sheets[buku.SheetNames[0]], { header: 1, raw: false, defval: "" });
+      const r = GF.dariFile(rows), selisih = CEK.cocokkan(r.data, CEK.bacaTabel(rows));
       if (!Object.keys(r.data).length) throw new Error("tidak ada NPM yang terbaca.");
       sumber[col] = { nama: f.name, data: r.data, pertemuan: GF.pertemuan(f.name) };
-      pesan.push(`${f.name}: masuk ke ${COLS[col].nama}.` + (r.skalaDiketahui ? "" : " Skala nilainya tidak tertulis, pastikan 0-100."));
+      pesan.push(`${f.name}: masuk ke ${COLS[col].nama}.` + (r.skalaDiketahui ? "" : " Skala nilainya tidak tertulis, pastikan 0-100.") + (selisih.length ? " " + pesanSelisih(selisih) : ""));
     } catch (err) { pesan.push(`${f.name}: ${err.message}`); }
   }
   e.target.value = "";
