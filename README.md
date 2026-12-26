@@ -50,11 +50,6 @@ You can also use **Impor file** (Import file). The file name must contain Pretes
 
 ## C. Fill in Google Sheets
 
-> [!IMPORTANT]
-> **First time using version 2.1? Try it on a copy of your spreadsheet first.** Reading grades works on the real lab website, but filling has not been confirmed on a real grade spreadsheet yet.
->
-> In Google Sheets, click **File**, then **Make a copy**. Follow the steps below on the copy and compare the result with the website. Once it is correct, use it on the real spreadsheet.
-
 1. Open the grade spreadsheet and click the tab for the meeting (for example **M5**).
 2. Click the extension icon, then **Cek dulu** (Check first). Nothing is filled in yet.
 3. Open each row of the preview. Anything that needs your attention is at the top.
