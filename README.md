@@ -56,6 +56,19 @@ You can also use **Impor file** (Import file). The file name must contain Pretes
 4. If everything looks right, click **Isi ... sel** (Fill ... cells). Do not touch the spreadsheet or click **Cancel** on the "debugging" bar until it is done.
 5. Compare 2-3 grades with the website. If something is wrong, click **Kembalikan pengisian terakhir** (Undo the last fill).
 
+## D. Fill in assistants, class, and PJ
+
+This part works on its own. You do not need to collect any grades first.
+
+1. Open the meeting tab, for example **M5**, and click the extension icon.
+2. Under **Asisten, kelas, dan PJ** (Assistants, class, and PJ), enter which students each assistant graded. For example, No. `1` to `5` is Jamal and No. `6` to `15` is Anthony. The numbers are the ones in the **No.** column, not the spreadsheet row numbers. Click **Tambah asisten** (Add assistant) for another one.
+3. Click **Cek asisten, kelas, dan PJ** (Check), look at the preview, then click **Isi ... sel** (Fill ... cells).
+
+- Names go into column H (**Nama Asisten Baris**). Students outside every range are left as they are.
+- **Kelas** (class) and **PJ** are only filled in on the **M1** tab, because the other tabs copy them from M1 with a formula.
+- Cells that already have a value are not changed unless **Timpa nilai yang sudah ada** (Overwrite existing grades) is ticked.
+- What you enter is remembered for the next meeting. Change it before moving to another class.
+
 ## Filling rules
 
 | Student's situation | What happens |

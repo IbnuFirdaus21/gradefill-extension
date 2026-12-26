@@ -156,9 +156,66 @@ var GF = (() => {
     });
   }
 
-  // Yang disetujui di pratinjau harus persis sama dengan yang diisi
-  const sidik = plans => JSON.stringify(plans.map(p => [p.col, p.sel.filter(x => x.baru !== null).map(x => [x.sel, x.npm, x.lama, x.baru])]));
+  // Pembagian asisten dari popup -> [{ dari, sampai, nama }] yang sudah pasti masuk akal. Baris yang kosong semua dilewati.
+  function bagiAsisten(baris = []) {
+    const isi = baris.map(b => ({ dari: String(b.dari ?? "").trim(), sampai: String(b.sampai ?? "").trim(), nama: rapikan(b.nama) })).filter(b => b.dari || b.sampai || b.nama);
+    const hasil = isi.map(b => {
+      const sebut = b.nama || `No. ${b.dari || "?"} sampai ${b.sampai || "?"}`;
+      if (!/^\d{1,2}$/.test(b.dari) || !/^\d{1,2}$/.test(b.sampai) || !b.nama) throw new Error(`Lengkapi nomor dan nama asisten untuk ${sebut}.`);
+      if (+b.dari < 1 || +b.dari > +b.sampai) throw new Error(`Nomor untuk ${sebut} terbalik atau mulai dari 0.`);
+      cekNama(b.nama);
+      return { dari: +b.dari, sampai: +b.sampai, nama: b.nama };
+    });
+    const urut = [...hasil].sort((a, b) => a.dari - b.dari);
+    for (let i = 1; i < urut.length; i++) if (urut[i].dari <= urut[i - 1].sampai) throw new Error(`Nomor ${urut[i].dari} masuk ke ${urut[i - 1].nama} dan ${urut[i].nama} sekaligus.`);
+    return hasil;
+  }
+  const rapikan = t => String(t ?? "").replace(/\s+/g, " ").trim();
+  // Awalan seperti = atau + membuat Sheets menganggapnya rumus
+  const cekNama = t => { if (!/^[\p{L}\d]/u.test(t) || /^[\d.,]+$/.test(t)) throw new Error(`"${t}" harus diawali huruf atau angka, dan tidak boleh angka saja.`); };
 
-  return { COLS, BARIS_AWAL, NPM, angka, bacaStatus, gabung, bacaBaris, skalaKepala, KOL_EMAIL, KOL_NILAI, KOL_STATUS, dariFile, jenis, pertemuan, jumlah, tsv, sama, samaTampil, rencana, sidik };
+  // rows: isi B6:H100. nomor: isi kolom A baris yang sama. kepala: { D2, D3 }, hanya dikirim di tab M1.
+  function rencanaAsisten(rows, nomor, kepala, { kelas, pj, baris } = {}, { timpa = false } = {}) {
+    const bagi = bagiAsisten(baris), plans = [];
+    const putuskan = (x, baru, ket) => {
+      if (x.lama === "") { x.baru = baru; x.ket = ket; }
+      else if (x.lama === baru) x.ket = "sudah-sama";
+      else if (timpa) { x.baru = baru; x.ket = "timpa"; }
+      else { x.ket = "terisi"; x.sumber = baru; }
+      return x;
+    };
+    if (bagi.length) {
+      const ada = nomor.map(n => rapikan(n)).filter(Boolean);
+      if (new Set(ada).size !== ada.length) throw new Error("Ada nomor yang dobel di kolom No.");
+      const sel = [];
+      rows.forEach((r, i) => {
+        const npm = (r[0] || "").trim(), no = +rapikan(nomor[i]);
+        if (!NPM.test(npm)) return;
+        const x = { sel: "H" + (i + BARIS_AWAL), i, c: 6, npm, mhs: `${no || "?"}. ${(r[1] || "").trim()}`, lama: rapikan(r[6]), baru: null };
+        const a = bagi.find(b => no >= b.dari && no <= b.sampai);
+        sel.push(a ? putuskan(x, a.nama, "asisten") : Object.assign(x, { ket: "tanpa-asisten" }));
+      });
+      for (const b of bagi) if (!sel.some(x => +x.mhs.split(".")[0] >= b.dari && +x.mhs.split(".")[0] <= b.sampai)) throw new Error(`Tidak ada mahasiswa di No. ${b.dari} sampai ${b.sampai} (${b.nama}).`);
+      plans.push({ judul: "Asisten", sel });
+    }
+    if (kepala) {
+      const sel = [["D2", "Kelas", kelas, /^\s*kelas\s*:/i], ["D3", "PJ", pj, /^\s*pj\s*:/i]].filter(k => rapikan(k[2])).map(([alamat, mhs, isi, pola]) => {
+        const lama = String(kepala[alamat] ?? ""), label = pola.exec(lama)?.[0];
+        if (!label) throw new Error(`Sel ${alamat} tidak berisi "${mhs}:", susunan spreadsheet ini berbeda.`);
+        cekNama(rapikan(isi));
+        const x = putuskan({ sel: alamat, i: +alamat.slice(1) - BARIS_AWAL, c: 2, kepala: true, npm: "", mhs, lama: rapikan(lama.slice(label.length)), baru: null }, rapikan(isi), "kelas");
+        // yang ditulis tetap memakai labelnya: "Kelas : 3IA01"
+        x.lama = lama; if (x.baru !== null) x.baru = `${label.trim()} ${x.baru}`;
+        return x;
+      });
+      if (sel.length) plans.push({ judul: "Kelas dan PJ", sel });
+    }
+    return plans;
+  }
+
+  // Yang disetujui di pratinjau harus persis sama dengan yang diisi
+  const sidik = plans => JSON.stringify(plans.map(p => [p.judul || p.col, p.sel.filter(x => x.baru !== null).map(x => [x.sel, x.npm, x.lama, x.baru])]));
+
+  return { COLS, BARIS_AWAL, NPM, angka, bacaStatus, gabung, bacaBaris, skalaKepala, KOL_EMAIL, KOL_NILAI, KOL_STATUS, dariFile, jenis, pertemuan, jumlah, tsv, sama, samaTampil, rencana, bagiAsisten, rencanaAsisten, sidik };
 })();
 if (typeof module !== "undefined") module.exports = GF;

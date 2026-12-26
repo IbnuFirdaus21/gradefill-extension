@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "GradeFill",
-  "version": "2.1.3",
-  "description": "Isi nilai Posttest, Pretest, LA, dan ACT dari Moodle ke Google Sheets.",
+  "version": "2.2",
+  "description": "Isi nilai Posttest, Pretest, LA, ACT, dan nama asisten ke Google Sheets.",
   "minimum_chrome_version": "118",
   "permissions": ["activeTab", "debugger", "scripting", "storage"],
   "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" },

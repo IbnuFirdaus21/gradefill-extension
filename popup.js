@@ -33,7 +33,7 @@ function gambar() {
     ambil.setAttribute("aria-label", `${ambil.textContent} nilai ${c.nama} dari halaman ini`);
     return buat("div", { className: "s" }, buat("b", { textContent: c.nama }), isi, pilih || buat("span"), ambil);
   }));
-  for (const id of ["cek", "timpa", "absen", "hapus", "berkas"]) $(id).disabled = sibuk;
+  for (const id of ["cek", "timpa", "absen", "hapus", "berkas", "asisten"]) $(id).disabled = sibuk;
   gambarStatus();
   const u = cadangan[cadangan.length - 1];
   $("kembali").hidden = !u || sibuk;
@@ -43,11 +43,12 @@ function gambar() {
 const KET = {
   "isi": "nilai dari web", "timpa": "menimpa nilai lama", "sudah-sama": "sudah sesuai", "nol": "tidak mengerjakan",
   "absen-nol": "tidak ada di data, diisi 0", "absen": "tidak ada di data", "belum": "belum dinilai", "ragu": "status tidak jelas",
+  "asisten": "asisten yang menilai", "kelas": "diisi", "tanpa-asisten": "tidak masuk nomor mana pun", "terisi": "sudah terisi, centang Timpa untuk mengganti",
   "selisih": "dua cara baca berbeda, tidak diisi",
   "beda": "sudah terisi, beda dengan web", "nol-ditahan": "tidak mengerjakan, tapi nilainya sudah ada"
 };
 // yang perlu dilihat manusia ditaruh paling atas
-const PERHATIAN = ["selisih", "timpa", "beda", "nol-ditahan", "ragu", "absen", "absen-nol", "belum", "nol"];
+const PERHATIAN = ["selisih", "timpa", "beda", "nol-ditahan", "ragu", "absen", "absen-nol", "terisi", "tanpa-asisten", "belum", "nol"];
 const urutan = x => { const i = PERHATIAN.indexOf(x.ket); return i < 0 ? 99 : i; };
 
 function gambarStatus() {
@@ -69,19 +70,19 @@ function gambarStatus() {
     const hit = {};
     p.sel.forEach(x => { hit[x.ket] = (hit[x.ket] || 0) + 1; });
     const n = p.sel.filter(x => x.baru !== null).length;
-    if (p.cocok < p.total / 2) isi.push(pesan(`${COLS[p.col].nama}: hanya ${p.cocok} dari ${p.total} mahasiswa ada di data. Pastikan kelasnya benar dan tidak ada filter.`, "awas"));
-    const baris = [...p.sel].sort((a, b) => urutan(a) - urutan(b)).map(x => buat("tr", { className: ["selisih", "timpa", "beda", "nol-ditahan", "ragu", "absen", "absen-nol"].includes(x.ket) ? "awas" : "" },
+    if (p.judul === undefined && p.cocok < p.total / 2) isi.push(pesan(`${COLS[p.col].nama}: hanya ${p.cocok} dari ${p.total} mahasiswa ada di data. Pastikan kelasnya benar dan tidak ada filter.`, "awas"));
+    const baris = [...p.sel].sort((a, b) => urutan(a) - urutan(b)).map(x => buat("tr", { className: ["selisih", "timpa", "beda", "nol-ditahan", "ragu", "absen", "absen-nol", "terisi", "tanpa-asisten"].includes(x.ket) ? "awas" : "" },
       buat("td", { className: "n", textContent: x.sel }),
       buat("td", {}, x.mhs || x.npm, ...(x.mhs ? [buat("small", { textContent: x.npm })] : [])),
       buat("td", { className: "n", textContent: x.baru === null ? x.lama || "kosong" : `${x.lama || "kosong"} → ${x.baru}` }),
       buat("td", { textContent: KET[x.ket] + (x.sumber ? ` (${x.sumber})` : "") })));
     isi.push(buat("details", {},
-      buat("summary", {}, buat("b", { textContent: `${COLS[p.col].nama}: ${n} sel akan diisi` }),
+      buat("summary", {}, buat("b", { textContent: `${p.judul || COLS[p.col].nama}: ${n} sel akan diisi` }),
         buat("small", { textContent: Object.keys(hit).sort((a, b) => urutan({ ket: a }) - urutan({ ket: b })).map(k => `${hit[k]} ${KET[k]}`).join("; ") })),
       buat("div", { className: "tabel" }, buat("table", {},
         buat("thead", {}, buat("tr", {}, ...["Sel", "Mahasiswa", "Nilai", "Alasan"].map(t => buat("th", { textContent: t })))), buat("tbody", {}, ...baris)))));
   }
-  isi.push(buat("button", { id: "isi", className: "utama", textContent: status.n ? `Isi ${status.n} sel di ${status.tab}` : "Tidak ada yang perlu diisi", disabled: !status.n, onclick: () => mulai("isi") }));
+  isi.push(buat("button", { id: "isi", className: "utama", textContent: status.n ? `Isi ${status.n} sel di ${status.tab}` : "Tidak ada yang perlu diisi", disabled: !status.n, onclick: () => mulai("isi", status.bagian) }));
   h.replaceChildren(...isi);
 }
 
@@ -138,7 +139,9 @@ $("hapus").onclick = async () => {
   await chrome.storage.local.set({ sumber, status: null });
   await chrome.storage.session.remove("opsi");
   $("timpa").checked = $("absen").checked = false;
-  gambar(); info("Data nilai dihapus.");
+  await chrome.storage.local.remove("asisten");
+  asisten = { baris: [] }; gambarAsisten();
+  gambar(); info("Semua data dihapus.");
 };
 // Popup tertutup tiap pindah tab, jadi centang disimpan sampai Chrome ditutup
 $("timpa").onchange = $("absen").onchange = async () => {
@@ -146,9 +149,37 @@ $("timpa").onchange = $("absen").onchange = async () => {
   await batalkanPratinjau();
 };
 
-async function mulai(aksi) {
+// Pembagian asisten. Disimpan tiap ketikan karena popup bisa tertutup kapan saja.
+let asisten = { baris: [] };
+async function simpanAsisten() {
+  $("infoAsisten").textContent = "";
+  await chrome.storage.local.set({ asisten });
+  if (status?.bagian === "asisten") await batalkanPratinjau();
+}
+function gambarAsisten() {
+  if (!asisten.baris.length) asisten.baris.push({ dari: "", sampai: "", nama: "" });
+  for (const k of ["kelas", "pj"]) { $(k).value = asisten[k] || ""; $(k).oninput = e => { asisten[k] = e.target.value; simpanAsisten(); }; }
+  $("bagi").replaceChildren(...asisten.baris.map((b, i) => {
+    const kotak = (k, label, props) => { const e = buat("input", { value: b[k], oninput: () => { b[k] = e.value; simpanAsisten(); }, ...props }); e.setAttribute("aria-label", `${label}, asisten ${i + 1}`); return e; };
+    const hapus = buat("button", { type: "button", className: "teks", textContent: "Hapus", onclick: () => { asisten.baris.splice(i, 1); gambarAsisten(); simpanAsisten(); } });
+    hapus.setAttribute("aria-label", `Hapus asisten ${i + 1}`);
+    return buat("div", { className: "b" }, "No.", kotak("dari", "Dari nomor", { inputMode: "numeric", maxLength: 2 }), "sampai", kotak("sampai", "Sampai nomor", { inputMode: "numeric", maxLength: 2 }), kotak("nama", "Nama", { placeholder: "Nama asisten", maxLength: 60 }), hapus);
+  }));
+}
+$("tambah").onclick = () => {
+  const akhir = asisten.baris[asisten.baris.length - 1];
+  asisten.baris.push({ dari: +akhir?.sampai ? String(+akhir.sampai + 1) : "", sampai: "", nama: "" });
+  gambarAsisten(); simpanAsisten();
+  $("bagi").lastElementChild.querySelectorAll("input")[asisten.baris.at(-1).dari ? 1 : 0].focus();
+};
+$("cekAsisten").onclick = () => {
+  try { GF.bagiAsisten(asisten.baris); } catch (err) { $("infoAsisten").textContent = err.message; return; }
+  mulai("cek", "asisten");
+};
+
+async function mulai(aksi, bagian = "nilai") {
   const tab = await tabAktif();
-  chrome.runtime.sendMessage({ aksi, tabId: tab.id, url: tab.url, timpa: $("timpa").checked, absenNol: $("absen").checked, sidik: status?.sidik });
+  chrome.runtime.sendMessage({ aksi, bagian, tabId: tab.id, url: tab.url, timpa: $("timpa").checked, absenNol: $("absen").checked, sidik: status?.sidik });
 }
 $("cek").onclick = () => mulai("cek");
 $("kembali").onclick = () => mulai("kembalikan");
@@ -158,8 +189,9 @@ chrome.storage.onChanged.addListener(c => {
   if (c.cadangan) cadangan = c.cadangan.newValue || [];
   if (c.status || c.cadangan) gambar();
 });
-Promise.all([chrome.storage.local.get(["sumber", "status", "cadangan"]), chrome.storage.session.get("opsi")]).then(([s, { opsi }]) => {
+Promise.all([chrome.storage.local.get(["sumber", "status", "cadangan", "asisten"]), chrome.storage.session.get("opsi")]).then(([s, { opsi }]) => {
   sumber = s.sumber || {}; status = s.status || null; cadangan = s.cadangan || [];
+  asisten = { ...s.asisten, baris: s.asisten?.baris || [] }; gambarAsisten();
   // pratinjau harus tampil dengan opsi yang dipakai saat membuatnya
   const o = status?.fase === "pratinjau" ? status.opsi : opsi;
   if (o) { $("timpa").checked = o.timpa; $("absen").checked = o.absenNol; }

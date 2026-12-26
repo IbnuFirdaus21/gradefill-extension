@@ -39,3 +39,13 @@ th,td{padding:3px 6px 3px 0;vertical-align:top}
 td.n{white-space:nowrap;font-variant-numeric:tabular-nums}
 td small{display:block;color:var(--redup)}
 tr.awas td{color:var(--awas)}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+input:not([type]){font:inherit;color:var(--teks);background:var(--bg);border:1px solid var(--garis);border-radius:6px;padding:5px 8px;width:100%;min-width:0}
+input::placeholder{color:var(--redup);opacity:1}
+.dua{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.dua label{color:var(--redup)}
+.b{display:grid;grid-template-columns:auto 42px auto 42px 1fr auto;gap:6px;align-items:center;margin-top:8px}
+.b input{padding:5px 6px}
+#tambah{margin-top:8px}
+#cekAsisten{width:100%;padding:8px;margin-top:8px}
+#infoAsisten{color:var(--awas)}#infoAsisten:empty{display:none}

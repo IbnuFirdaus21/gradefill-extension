@@ -1,7 +1,7 @@
 // Pemeriksa kedua. Tujuannya menangkap kesalahan di lib.js, scrape.js, dan background.js,
 // jadi caranya sengaja berbeda dan TIDAK BOLEH memakai fungsi dari GF. Jangan "dirapikan" dengan menyatukan keduanya.
 var CEK = (() => {
-  const HURUF = ["D", "E", "F", "G"];
+  const HURUF = ["D", "E", "F", "G", "H"];
   const angka2 = t => {
     const p = String(t ?? "").trim().split(/[.,]/);
     if (p.length > 2 || p.some(x => x === "" || [...x].some(c => c < "0" || c > "9"))) return null;
@@ -146,16 +146,37 @@ var CEK = (() => {
     return [...new Set(salah)];
   }
 
+  // Asisten: dihitung ulang per nomor dari pembagiannya, lalu dicocokkan dengan sel yang akan diisi
+  function periksaAsisten(rows, nomor, kepala, { kelas, pj, baris = [] }, plans, { timpa = false } = {}) {
+    const harus = new Map(), bersih = t => String(t ?? "").split(/\s+/).filter(Boolean).join(" ");
+    for (const b of baris) for (let n = Number(b.dari); b.nama && n <= Number(b.sampai); n++) {
+      const i = nomor.findIndex(x => angka2(x) === n);
+      if (i < 0 || !npmDari(rows[i]?.[0])) continue;
+      const lama = bersih(rows[i][6]), nama = bersih(b.nama);
+      if (lama !== nama && (!lama || timpa)) harus.set("H" + (i + 6), nama);
+    }
+    if (kepala) for (const [sel, isi] of [["D2", bersih(kelas)], ["D3", bersih(pj)]]) {
+      const [label, ...sisa] = String(kepala[sel] ?? "").split(":"), lama = bersih(sisa.join(":"));
+      if (isi && lama !== isi && (!lama || timpa)) harus.set(sel, `${label.trim()}${label.endsWith(" ") ? " " : ""}: ${isi}`);
+    }
+    const akan = new Map(plans.flatMap(p => p.sel).filter(x => x.baru !== null).map(x => [x.sel, x.baru]));
+    return [...new Set([...harus.keys(), ...akan.keys()])].filter(s => harus.get(s) !== akan.get(s));
+  }
+
   // --- 3. Memeriksa spreadsheet lewat server Google ------------------------
-  // Jawaban gviz untuk kolom B:G -> Map NPM -> [D, E, F, G] berisi { v: nilai asli, f: yang tampil }. null kalau tidak bisa dibaca.
+  // Jawaban gviz untuk kolom B:H -> Map NPM -> [D, E, F, G, H] berisi { v: nilai asli, f: yang tampil }. null kalau tidak bisa dibaca.
   function uraiServer(teks) {
     try {
       const j = JSON.parse(teks.slice(teks.indexOf("{"), teks.lastIndexOf("}") + 1));
       if (j.status !== "ok") return null;
       const m = new Map();
-      for (const { c } of j.table.rows) { const npm = npmDari(c[0]?.v); if (npm) m.set(npm, [2, 3, 4, 5].map(k => ({ v: c[k]?.v ?? null, f: c[k]?.f ?? null }))); }
+      for (const { c } of j.table.rows) { const npm = npmDari(c[0]?.v); if (npm) m.set(npm, [2, 3, 4, 5, 6].map(k => ({ v: c[k]?.v ?? null, f: c[k]?.f ?? null }))); }
       return m;
     } catch { return null; }
+  }
+  // Jawaban gviz untuk satu sel -> isinya, atau null kalau tidak bisa dibaca
+  function selServer(teks) {
+    try { const j = JSON.parse(teks.slice(teks.indexOf("{"), teks.lastIndexOf("}") + 1)); return j.status === "ok" ? String(j.table.rows[0]?.c[0]?.v ?? "") : null; } catch { return null; }
   }
   const tiapSel = (rows, uji) => {
     const beda = [];
@@ -185,6 +206,6 @@ var CEK = (() => {
     });
   }
 
-  return { bacaHalaman, bacaTabel, cocokkan, tidakKirim, periksaRencana, uraiServer, bandingLayar, bandingHasil };
+  return { bacaHalaman, bacaTabel, cocokkan, tidakKirim, periksaRencana, periksaAsisten, uraiServer, selServer, bandingLayar, bandingHasil };
 })();
 if (typeof module !== "undefined") module.exports = CEK;
