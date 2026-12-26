@@ -4,27 +4,29 @@
 <header><h1>GradeFill</h1><button id="hapus" class="teks">Hapus semua data</button></header>
 
 <section aria-labelledby="j1">
-  <h2 id="j1">1. Ambil nilai</h2>
+  <div class="judul"><h2 id="j1">1. Ambil nilai</h2><button id="hapusNilai" class="teks" type="button">Hapus semua nilai</button></div>
   <div id="sumber"></div>
   <label class="berkas">Impor file .csv / .xlsx<input type="file" id="berkas" accept=".xlsx,.csv" multiple></label>
   <p id="info" role="status"></p>
 </section>
 
 <section aria-labelledby="j2">
-  <h2 id="j2">2. Isi ke spreadsheet</h2>
-  <label class="opsi"><input type="checkbox" id="timpa"><span>Timpa nilai yang sudah ada</span></label>
-  <label class="opsi"><input type="checkbox" id="absen"><span>Isi 0 untuk mahasiswa yang tidak ada di data</span></label>
-  <button id="cek">Cek dulu</button>
+  <h2 id="j2">2. Asisten, kelas, dan PJ (opsional)</h2>
+  <p class="ket">Boleh dikosongkan. Kalau diisi, ikut dicek dan diisi bersama nilai.</p>
+  <fieldset id="asisten">
+    <div id="bagi"></div>
+    <button id="tambah" type="button">Tambah asisten</button>
+    <p class="ket">Nomor mengikuti kolom No. di spreadsheet. Mahasiswa di luar nomor itu dibiarkan.</p>
+    <div class="dua"><label>Kelas<input id="kelas" maxlength="40" aria-describedby="ketM1"></label><label>PJ<input id="pj" maxlength="60" aria-describedby="ketM1"></label></div>
+    <p class="ket" id="ketM1"><b>Kelas dan PJ hanya diisi di tab M1.</b> Tab M2 dan seterusnya mengikuti otomatis.</p>
+  </fieldset>
 </section>
 
 <section aria-labelledby="j3">
-  <h2 id="j3">3. Asisten, kelas, dan PJ</h2>
-  <fieldset id="asisten">
-    <div class="dua"><label>Kelas<input id="kelas" maxlength="40"></label><label>PJ<input id="pj" maxlength="60"></label></div>
-    <div id="bagi"></div>
-    <button id="tambah" type="button">Tambah asisten</button>
-    <button id="cekAsisten" type="button">Cek asisten, kelas, dan PJ</button>
-  </fieldset>
+  <h2 id="j3">3. Isi ke spreadsheet</h2>
+  <label class="opsi"><input type="checkbox" id="timpa"><span>Timpa isi yang sudah ada (nilai dan asisten)</span></label>
+  <label class="opsi"><input type="checkbox" id="absen"><span>Isi 0 untuk mahasiswa yang tidak ada di data</span></label>
+  <button id="cek">Cek dulu</button>
   <p id="infoAsisten" role="status"></p>
 </section>
 

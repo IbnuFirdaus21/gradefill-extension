@@ -22,11 +22,13 @@ function gambar() {
     const isi = buat("div", {}, buat("small", { textContent: s ? ringkas(s.data) : "Belum diambil", title: s?.nama || "" }));
     let pilih = "";
     if (s) {
-      pilih = buat("select", { className: s.pertemuan ? "" : "kurang", disabled: sibuk, onchange: e => { if (e.target.value === "hapus") delete sumber[col]; else s.pertemuan = +e.target.value || null; info(""); simpan(); } });
+      const hapus = buat("button", { type: "button", className: "teks", textContent: "Hapus", disabled: sibuk, onclick: async () => { delete sumber[col]; await simpan(); info(`Nilai ${c.nama} dihapus dari GradeFill. Spreadsheet tidak berubah.`); } });
+      hapus.setAttribute("aria-label", `Hapus nilai ${c.nama}`);
+      isi.append(hapus);
+      pilih = buat("select", { className: s.pertemuan ? "" : "kurang", disabled: sibuk, onchange: e => { s.pertemuan = +e.target.value || null; info(""); simpan(); } });
       pilih.setAttribute("aria-label", `Pertemuan untuk ${c.nama}`);
       pilih.add(new Option("Pilih M", ""));
       for (let i = 1; i <= Math.max(16, s.pertemuan || 0); i++) pilih.add(new Option("M" + i, i));
-      pilih.add(new Option("Hapus", "hapus"));
       pilih.value = s.pertemuan || "";
     }
     const ambil = buat("button", { textContent: s ? "Ambil ulang" : "Ambil", disabled: sibuk, onclick: () => ambilWeb(col) });
@@ -34,6 +36,7 @@ function gambar() {
     return buat("div", { className: "s" }, buat("b", { textContent: c.nama }), isi, pilih || buat("span"), ambil);
   }));
   for (const id of ["cek", "timpa", "absen", "hapus", "berkas", "asisten"]) $(id).disabled = sibuk;
+  $("hapusNilai").disabled = sibuk || !Object.keys(sumber).length;
   gambarStatus();
   const u = cadangan[cadangan.length - 1];
   $("kembali").hidden = !u || sibuk;
@@ -82,7 +85,7 @@ function gambarStatus() {
       buat("div", { className: "tabel" }, buat("table", {},
         buat("thead", {}, buat("tr", {}, ...["Sel", "Mahasiswa", "Nilai", "Alasan"].map(t => buat("th", { textContent: t })))), buat("tbody", {}, ...baris)))));
   }
-  isi.push(buat("button", { id: "isi", className: "utama", textContent: status.n ? `Isi ${status.n} sel di ${status.tab}` : "Tidak ada yang perlu diisi", disabled: !status.n, onclick: () => mulai("isi", status.bagian) }));
+  isi.push(buat("button", { id: "isi", className: "utama", textContent: status.n ? `Isi ${status.n} sel di ${status.tab}` : "Tidak ada yang perlu diisi", disabled: !status.n, onclick: () => mulai("isi") }));
   h.replaceChildren(...isi);
 }
 
@@ -134,6 +137,8 @@ $("berkas").onchange = async e => {
   info(pesan.join("\n"));
 };
 
+// Hanya nilai; pembagian asisten, kelas, PJ, centang, dan riwayat Kembalikan tetap ada
+$("hapusNilai").onclick = async () => { sumber = {}; await simpan(); info("Semua nilai dihapus dari GradeFill. Asisten, kelas, dan PJ tetap ada, dan spreadsheet tidak berubah."); };
 $("hapus").onclick = async () => {
   sumber = {};
   await chrome.storage.local.set({ sumber, status: null });
@@ -154,7 +159,7 @@ let asisten = { baris: [] };
 async function simpanAsisten() {
   $("infoAsisten").textContent = "";
   await chrome.storage.local.set({ asisten });
-  if (status?.bagian === "asisten") await batalkanPratinjau();
+  await batalkanPratinjau();
 }
 function gambarAsisten() {
   if (!asisten.baris.length) asisten.baris.push({ dari: "", sampai: "", nama: "" });
@@ -172,16 +177,16 @@ $("tambah").onclick = () => {
   gambarAsisten(); simpanAsisten();
   $("bagi").lastElementChild.querySelectorAll("input")[asisten.baris.at(-1).dari ? 1 : 0].focus();
 };
-$("cekAsisten").onclick = () => {
+$("cek").onclick = () => {
+  $("infoAsisten").textContent = "";
   try { GF.bagiAsisten(asisten.baris); } catch (err) { $("infoAsisten").textContent = err.message; return; }
-  mulai("cek", "asisten");
+  mulai("cek");
 };
 
-async function mulai(aksi, bagian = "nilai") {
+async function mulai(aksi) {
   const tab = await tabAktif();
-  chrome.runtime.sendMessage({ aksi, bagian, tabId: tab.id, url: tab.url, timpa: $("timpa").checked, absenNol: $("absen").checked, sidik: status?.sidik });
+  chrome.runtime.sendMessage({ aksi, tabId: tab.id, url: tab.url, timpa: $("timpa").checked, absenNol: $("absen").checked, sidik: status?.sidik });
 }
-$("cek").onclick = () => mulai("cek");
 $("kembali").onclick = () => mulai("kembalikan");
 
 chrome.storage.onChanged.addListener(c => {

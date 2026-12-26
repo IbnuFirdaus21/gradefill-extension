@@ -33,13 +33,13 @@ test("rencana yang benar lolos, yang dirusak ketahuan", () => {
 
 // --- background.js asli dijalankan di atas Google Sheets tiruan ---
 const fs = require("node:fs"), vm = require("node:vm"), path = require("node:path");
-async function jalankan({ aksi = "isi", server = "ada", simpan = v => v, tampil = v => v, sebelumIsi = () => {}, asisten, tab = "M5", awal = {}, timpa = false } = {}) {
-  const bagian = asisten ? "asisten" : "nilai";
+async function jalankan({ aksi = "isi", server = "ada", simpan = v => v, tampil = v => v, sebelumIsi = () => {}, asisten, nilai = !asisten, tab = "M5", awal = {}, timpa = false, isiBawah = "benar" } = {}) {
   // sel: yang disimpan di server; layar(): yang ikut tersalin ke clipboard
   const sel = { D2: "Kelas : ", D3: "PJ:", H4: "Nama Asisten Baris", A6: 1, A7: 2, A8: 3, A9: 4 }, H = "ABCDEFGH", GABUNG = { D2: "D2:Z2", D3: "D3:Z3", H4: "H4:H5" };
   rows.forEach((r, i) => r.forEach((v, c) => { if (v !== "") sel["BCDEFG"[c] + (i + 6)] = c === 1 ? v : +v; }));
   Object.assign(sel, awal);
-  let usul = "";
+  let usul = "", ketukan = 0;
+  const blok = f => { const [a, x, b, y] = urai(aktif); for (const h of H) if (h >= a && h <= b) for (let n = x; n <= y; n++) f(h + n, a + x); };
   let aktif = "A1", ketik = null, kotak = null, salin = null, pendengar;
   const layar = a => { const v = sel[a]; return v === undefined ? "" : typeof v === "string" ? tampil(v, a) : tampil(String(v).replace(".", ","), a); };
   const urai = r => { const [, a, x, b, y] = /^([A-Z])(\d+)(?::([A-Z])(\d+))?$/.exec(r); return [a, +x, b || a, Math.min(+(y || x), 10)]; };
@@ -62,21 +62,22 @@ async function jalankan({ aksi = "isi", server = "ada", simpan = v => v, tampil 
     if (m === "Input.insertText") kotak = p.text;
     if (m === "Input.dispatchKeyEvent") {
       if (p.type === "keyDown" && p.text) {
-        ketik = (ketik || "") + p.text;
+        ketik = (ketik || "") + p.text; ketukan++;
         // seperti Sheets: usulkan isi sel lain di kolom yang sama
         usul = Object.entries(sel).filter(([a, v]) => a[0] === aktif[0] && typeof v === "string" && v.startsWith(ketik)).map(([, v]) => v.slice(ketik.length))[0] || "";
       }
       if (p.type === "rawKeyDown") {
         if (p.key === "Enter") { if (kotak !== null) { aktif = kotak; kotak = null; } else { terapkan(); aktif = aktif[0] + (+aktif.slice(1) + 1); } }
         if (p.key === "Escape") ketik = null;
-        if (p.key === "Delete") { if (ketik !== null) usul = ""; else delete sel[aktif]; }
+        if (p.key === "Delete") { if (ketik !== null) usul = ""; else blok(a => { delete sel[a]; }); }
+        if (p.key === "d" && p.modifiers === 2 && isiBawah !== "mati") blok((a, atas) => { sel[a] = isiBawah === "salah" && a !== atas ? "Ngawur" : sel[atas]; });
         if (p.key === "ArrowDown") { terapkan(); aktif = aktif[0] + (+aktif.slice(1) + 1); }
         if (p.key === "c") salin = petak(aktif, layar).map(r => r.join("\t")).join("\n");
       }
     }
     return {};
   };
-  const simpanan = { sumber: { 2: { ...sumber[0], pertemuan: 5 } }, asisten }, ctx = {
+  const simpanan = { sumber: nilai ? { 2: { ...sumber[0], pertemuan: 5 } } : {}, asisten }, ctx = {
     console, structuredClone, setTimeout: f => setImmediate(f), chrome: {
       storage: { local: { get: async () => structuredClone(simpanan), set: async o => { Object.assign(simpanan, structuredClone(o)); } } },
       runtime: { onMessage: { addListener: f => { pendengar = f; } } },
@@ -88,7 +89,7 @@ async function jalankan({ aksi = "isi", server = "ada", simpan = v => v, tampil 
   ctx.importScripts = (...f) => f.forEach(x => vm.runInContext(fs.readFileSync(path.join(__dirname, "..", x), "utf8"), ctx));
   ctx.importScripts("background.js");
   const pesan = async m => {
-    pendengar({ tabId: 1, url: "https://docs.google.com/spreadsheets/d/abc/edit", bagian, timpa, ...m });
+    pendengar({ tabId: 1, url: "https://docs.google.com/spreadsheets/d/abc/edit", timpa, ...m });
     do await new Promise(r => setTimeout(r, 5)); while (simpanan.status?.fase === "jalan");
     return simpanan.status;
   };
@@ -96,7 +97,7 @@ async function jalankan({ aksi = "isi", server = "ada", simpan = v => v, tampil 
   if (aksi === "cek" || st.fase !== "pratinjau") return { st, sel };
   sebelumIsi(ctx);
   st = await pesan({ aksi: "isi", sidik: st.sidik });
-  return { st, sel, pesan };
+  return { st, sel, pesan, ketukan };
 }
 
 test("alur penuh: isi, diperiksa dua cara, lalu dikembalikan", async () => {
@@ -182,4 +183,48 @@ test("kelas saja di luar M1, atau susunan kolom berbeda: ditolak", async () => {
 test("nama yang tersimpan salah ketahuan", async () => {
   const { st } = await jalankan({ simpan: (v, a) => a === "H7" ? "Jamak" : v, asisten: { baris: bagi } });
   eq.equal(st.fase, "gagal"); eq.match(st.teks, /H7/);
+});
+test("nilai dan asisten dicek dan diisi sekaligus, lalu dikembalikan sekaligus", async () => {
+  const { st, sel, pesan } = await jalankan({ nilai: true, asisten: { kelas: "3IA01", baris: bagi } });
+  eq.equal(st.fase, "selesai", st.teks);
+  eq.deepEqual([sel.F6, sel.F7, sel.H6, sel.H8, sel.D2], [82.5, 0, "Jamal", "Anthony", "Kelas : "]);
+  await pesan({ aksi: "kembalikan" });
+  eq.deepEqual([sel.F6, sel.F7, sel.H6, sel.H8], [undefined, undefined, undefined, undefined]);
+});
+test("asisten boleh kosong", async () => {
+  const { st, sel } = await jalankan({ nilai: true, asisten: { baris: [{ dari: "", sampai: "", nama: "" }] } });
+  eq.equal(st.fase, "selesai", st.teks); eq.deepEqual([sel.F6, sel.H6], [82.5, undefined]);
+});
+test("di M1 dengan nilai M5: hanya kelas dan PJ yang diisi", async () => {
+  const o = { tab: "M1", nilai: true, asisten: { kelas: "3IA01", pj: "Sari", baris: bagi } };
+  eq.match((await jalankan({ ...o, aksi: "cek" })).st.teks, /hanya kelas dan PJ.*M5/);
+  const { st, sel } = await jalankan(o);
+  eq.equal(st.fase, "selesai", st.teks);
+  eq.deepEqual([sel.D2, sel.D3, sel.F6, sel.H6], ["Kelas : 3IA01", "PJ: Sari", undefined, undefined]);
+});
+test("nilai M5 di tab M2 tetap ditolak walau asisten diisi", async () => {
+  const { st, sel } = await jalankan({ tab: "M2", nilai: true, asisten: { kelas: "3IA01", baris: bagi } });
+  eq.match(st.teks, /dari pertemuan 5/); eq.equal(sel.H6, undefined);
+});
+const tiga = { baris: [{ dari: "1", sampai: "3", nama: "Jamal" }] };
+test("nama yang sama diketik sekali lalu diisi ke bawah, dan dihapus sekaligus", async () => {
+  const { st, sel, pesan, ketukan } = await jalankan({ asisten: tiga });
+  eq.equal(st.fase, "selesai", st.teks);
+  eq.deepEqual([sel.H6, sel.H7, sel.H8, sel.H9], ["Jamal", "Jamal", "Jamal", undefined]);
+  eq.equal(ketukan, "Jamal".length);
+  eq.equal((await pesan({ aksi: "kembalikan" })).fase, "selesai");
+  eq.deepEqual([sel.H6, sel.H7, sel.H8], [undefined, undefined, undefined]);
+});
+test("kalau isi ke bawah tidak jalan atau salah, diketik satu-satu", async () => {
+  for (const isiBawah of ["mati", "salah"]) {
+    const { st, sel, ketukan } = await jalankan({ asisten: tiga, isiBawah, timpa: true });
+    eq.equal(st.fase, "selesai", st.teks);
+    eq.deepEqual([sel.H6, sel.H7, sel.H8], ["Jamal", "Jamal", "Jamal"]);
+    eq.ok(ketukan > "Jamal".length);
+  }
+});
+test("isi ke bawah tidak melewati sel yang sudah berisi nama lain", async () => {
+  const { st, sel } = await jalankan({ asisten: tiga, awal: { H7: "Sari" } });
+  eq.equal(st.fase, "selesai", st.teks);
+  eq.deepEqual([sel.H6, sel.H7, sel.H8], ["Jamal", "Sari", "Jamal"]);
 });

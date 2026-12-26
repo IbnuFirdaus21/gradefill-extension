@@ -47,5 +47,8 @@ input::placeholder{color:var(--redup);opacity:1}
 .b{display:grid;grid-template-columns:auto 42px auto 42px 1fr auto;gap:6px;align-items:center;margin-top:8px}
 .b input{padding:5px 6px}
 #tambah{margin-top:8px}
-#cekAsisten{width:100%;padding:8px;margin-top:8px}
+.ket{color:var(--redup);font-size:12px}.ket b{color:var(--teks);font-weight:600}
+.dua{margin-top:10px}
 #infoAsisten{color:var(--awas)}#infoAsisten:empty{display:none}
+.judul{display:flex;justify-content:space-between;align-items:baseline}
+.s .teks{font-size:12px;padding:2px 0}

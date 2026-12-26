@@ -22,8 +22,7 @@ chrome.runtime.onMessage.addListener(msg => {
 
 const idSheet = url => /^https:\/\/docs\.google\.com\/spreadsheets\/(?:u\/\d+\/)?d\/([^/]+)/.exec(url || "")?.[1];
 
-// bagian: "nilai" (kolom D-G) atau "asisten" (kolom H, dan kelas + PJ di tab M1)
-async function run({ aksi, tabId, url, timpa, absenNol, sidik, bagian = "nilai" }) {
+async function run({ aksi, tabId, url, timpa, absenNol, sidik }) {
   jalan = true; stop = false;
   const target = { tabId };
   let attached = false, step = "memulai", mulaiTulis = false;
@@ -41,20 +40,28 @@ async function run({ aksi, tabId, url, timpa, absenNol, sidik, bagian = "nilai" 
     const pakai = Object.entries(sumber).map(([col, s]) => ({ ...s, col: +col }));
     // Di tab selain M1, kelas dan PJ berisi rumus yang mengikuti M1, jadi tidak boleh diketik di sana
     const isiKepala = [asisten.kelas, asisten.pj].some(t => String(t || "").trim()), diM1 = +ke === 1;
+    let nilai = pakai, bagi = asisten.baris || [];
+    const catatan = [];
     const undo = cadangan[cadangan.length - 1];
     if (aksi === "kembalikan") {
       if (!undo) throw new Error("Belum ada pengisian yang bisa dikembalikan.");
       if (undo.id !== id || undo.tab !== tab) throw new Error(`Pengisian terakhir ada di tab ${undo.tab}. Buka spreadsheet dan tab itu dulu.`);
-    } else if (bagian === "asisten") {
-      const bagi = GF.bagiAsisten(asisten.baris);
-      if (!bagi.length && !isiKepala) throw new Error("Isi dulu pembagian asisten, kelas, atau PJ.");
-      if (!bagi.length && !diM1) throw new Error("Kelas dan PJ diisi dari tab M1, tab lain mengikuti otomatis. Buka tab M1 dulu.");
     } else {
-      if (!pakai.length) throw new Error("Ambil nilainya dulu.");
-      for (const s of pakai) {
-        const nama = GF.COLS[s.col].nama;
-        if (!s.pertemuan) throw new Error(`Pilih dulu pertemuan untuk ${nama}.`);
-        if (+s.pertemuan !== +ke) throw new Error(`${nama} dari pertemuan ${s.pertemuan}, tapi tab yang dibuka ${tab}.`);
+      const adaAsisten = GF.bagiAsisten(asisten.baris).length > 0;
+      const lain = pakai.filter(s => +s.pertemuan !== +ke);
+      if (diM1 && isiKepala && pakai.length && lain.length === pakai.length && pakai.every(s => s.pertemuan)) {
+        // Nilainya milik pertemuan lain, jadi pembagian asistennya juga. Di sini cukup kelas dan PJ.
+        catatan.push(`Di sini hanya kelas dan PJ yang diisi. Nilai dan asisten yang tersimpan untuk M${pakai[0].pertemuan}, jadi isi di tab itu.`);
+        nilai = []; bagi = [];
+      } else {
+        for (const s of pakai) {
+          const nama = GF.COLS[s.col].nama;
+          if (!s.pertemuan) throw new Error(`Pilih dulu pertemuan untuk ${nama}.`);
+          if (+s.pertemuan !== +ke) throw new Error(`${nama} dari pertemuan ${s.pertemuan}, tapi tab yang dibuka ${tab}.`);
+        }
+        if (!pakai.length && !adaAsisten && !isiKepala) throw new Error("Belum ada yang bisa diisi. Ambil nilainya dulu, atau isi pembagian asisten.");
+        if (!pakai.length && !adaAsisten && !diM1) throw new Error("Kelas dan PJ diisi dari tab M1, tab lain mengikuti otomatis. Buka tab M1 dulu.");
+        if (isiKepala && !diM1) catatan.push("Kelas dan PJ tidak diisi di sini karena mengikuti tab M1. Buka tab M1 kalau mau mengisinya.");
       }
     }
 
@@ -168,10 +175,8 @@ async function run({ aksi, tabId, url, timpa, absenNol, sidik, bagian = "nilai" 
 
     // Isi daftar sel [{ sel, i, c, baru }], urut per kolom. Tiap sel dipastikan posisinya sebelum diketik.
     const tulis = async (daftar, kata) => {
-      let kini = null;
-      for (const [k, x] of daftar.entries()) {
-        if (stop) throw new Error("dihentikan");
-        if (k % 5 === 0) await say({ fase: "jalan", teks: `${kata} ${tab}. Jangan sentuh spreadsheet...`, i: k, n: daftar.length, bisaStop: true });
+      let kini = null, k = 0;
+      const satu = async x => {
         const jarak = kini && kini.c === x.c ? x.i - kini.i : 99;
         if (jarak >= 0 && jarak <= 3) {
           for (let j = 0; j < jarak; j++) { await key("ArrowDown", 40); await sleep(80); }
@@ -188,6 +193,30 @@ async function run({ aksi, tabId, url, timpa, absenNol, sidik, bagian = "nilai" 
         if (x.baru === "" || /^[\d.,]+$/.test(x.baru)) await key("ArrowDown", 40); else await key("Enter", 13);
         await sleep(80);
         kini = { c: x.c, i: x.i + 1 };
+      };
+      // Sel berurutan dengan isi yang sama: ketik sekali lalu isi ke bawah (Ctrl+D), atau hapus sekaligus.
+      // Nilai tetap diketik satu-satu. false kalau hasilnya tidak sesuai, supaya diulang satu-satu.
+      const sekaligus = async deret => {
+        const [x] = deret, range = `${x.sel}:${deret[deret.length - 1].sel}`;
+        if (x.baru !== "") await satu(x);
+        await go(range);
+        step = "mengisi " + range;
+        mulaiTulis = true;
+        if (x.baru === "") await key("Delete", 46); else await key("d", 68, 2);
+        kini = null;
+        await sleep(400);
+        if (x.baru === "") return true; // rentang kosong belum tentu bisa disalin; diperiksa di akhir
+        const isi = await copy(range);
+        return isi.length === deret.length && isi.every(r => GF.sama(r[0], x.baru));
+      };
+      while (k < daftar.length) {
+        if (stop) throw new Error("dihentikan");
+        const x = daftar[k], deret = [x];
+        if (!x.kepala && (x.baru === "" || x.c === 6))
+          for (let y; (y = daftar[k + deret.length]) && !y.kepala && y.c === x.c && y.baru === x.baru && y.i === x.i + deret.length;) deret.push(y);
+        if (deret.length > 2 || k % 5 === 0 || k === daftar.length - 1) await say({ fase: "jalan", teks: `${kata} ${tab}. Jangan sentuh spreadsheet...`, i: k, n: daftar.length, bisaStop: true });
+        if (deret.length > 2 && await sekaligus(deret)) { k += deret.length; continue; }
+        for (const y of deret) { if (stop) throw new Error("dihentikan"); await satu(y); k++; }
       }
     };
     // Dua cara: salinan layar, lalu data di server. Sel yang ditulis harus sesuai, sel lain tidak boleh berubah.
@@ -233,35 +262,35 @@ async function run({ aksi, tabId, url, timpa, absenNol, sidik, bagian = "nilai" 
     }
 
     step = "menyusun rencana";
-    let plans, cacat, info = "";
-    if (bagian === "asisten") {
-      if (!/asisten/i.test((await copy("H4"))[0][0])) throw new Error('kolom H tidak berjudul "Nama Asisten", susunan spreadsheet ini berbeda');
+    // Nilai dan asisten disusun sekaligus, supaya cukup sekali cek dan sekali isi
+    const plans = nilai.length ? GF.rencana(rows, nilai, { timpa, absenNol }) : [];
+    const cacat = CEK.periksaRencana(rows, nilai, plans, { timpa, absenNol });
+    const kepala = {}, tambahan = { ...asisten, baris: bagi };
+    if (GF.bagiAsisten(bagi).length || (diM1 && isiKepala)) {
+      if (GF.bagiAsisten(bagi).length && !/asisten/i.test((await copy("H4"))[0][0])) throw new Error('kolom H tidak berjudul "Nama Asisten", susunan spreadsheet ini berbeda');
       const nomor = (await copy("A6:A100")).map(r => r[0]);
-      const kepala = diM1 && isiKepala ? { D2: (await copy("D2"))[0][0], D3: (await copy("D3"))[0][0] } : null;
+      if (diM1 && isiKepala) for (const alamat of ["D2", "D3"]) kepala[alamat] = (await copy(alamat))[0][0];
       step = "menyusun rencana";
-      plans = GF.rencanaAsisten(rows, nomor, kepala, asisten, { timpa });
-      cacat = CEK.periksaAsisten(rows, nomor, kepala, asisten, plans, { timpa });
-      if (isiKepala && !diM1) info = "Kelas dan PJ tidak ikut diisi di sini. Isinya mengikuti tab M1, jadi buka tab M1 untuk mengisinya.";
-    } else {
-      plans = GF.rencana(rows, pakai, { timpa, absenNol });
-      cacat = CEK.periksaRencana(rows, pakai, plans, { timpa, absenNol });
+      const isiKe = kepala.D2 === undefined ? null : kepala, rencana = GF.rencanaAsisten(rows, nomor, isiKe, tambahan, { timpa });
+      cacat.push(...CEK.periksaAsisten(rows, nomor, isiKe, tambahan, rencana, { timpa }));
+      plans.push(...rencana);
     }
     const sidikBaru = GF.sidik(plans);
     if (cacat.length) throw new Error(`pemeriksa kedua tidak setuju dengan rencana di ${cacat.slice(0, 8).join(", ")}. Belum ada yang diisi`);
     const daftar = plans.flatMap(p => p.sel.filter(x => x.baru !== null).map(x => ({ sel: x.sel, i: x.i, c: x.c ?? p.col + 2, kepala: x.kepala, npm: x.npm, lama: x.lama, baru: x.baru })));
     if (aksi === "cek" || sidik !== sidikBaru) {
-      await say({ fase: "pratinjau", bagian, tab, tabId, id, plans, sidik: sidikBaru, n: daftar.length, opsi: { timpa, absenNol },
-        teks: aksi === "cek" ? [info, awal ? "" : TANPA_SERVER.trim()].filter(Boolean).join("\n") : "Isi spreadsheet atau data berubah sejak dicek. Belum ada yang diisi, periksa lagi pratinjaunya." });
+      await say({ fase: "pratinjau", tab, tabId, id, plans, sidik: sidikBaru, n: daftar.length, opsi: { timpa, absenNol },
+        teks: aksi === "cek" ? [...catatan, awal ? "" : TANPA_SERVER.trim()].filter(Boolean).join("\n") : "Isi spreadsheet atau data berubah sejak dicek. Belum ada yang diisi, periksa lagi pratinjaunya." });
       return;
     }
     if (!daftar.length) throw new Error("Tidak ada sel yang perlu diisi.");
     // Cadangan disimpan sebelum mengetik, supaya tetap ada kalau prosesnya putus di tengah
     await chrome.storage.local.set({ cadangan: [...cadangan, { id, tab, waktu: Date.now(), sel: daftar }].slice(-10) });
     await tulis(daftar, "Mengisi");
-    const { salah, catatan } = await periksa(daftar);
+    const { salah, catatan: ket } = await periksa(daftar);
     await say(salah.length
-      ? { fase: "gagal", teks: `Sel yang tidak sesuai: ${salah.join(", ")}.\nPeriksa sel itu, atau klik Kembalikan.${catatan}` }
-      : { fase: "selesai", teks: `${daftar.length} sel di ${tab} terisi sesuai pratinjau, dan sel lain tidak berubah.${bagian === "nilai" ? " Cocokkan 2-3 nilai dengan web." : ""}${catatan}` });
+      ? { fase: "gagal", teks: `Sel yang tidak sesuai: ${salah.join(", ")}.\nPeriksa sel itu, atau klik Kembalikan.${ket}` }
+      : { fase: "selesai", teks: `${daftar.length} sel di ${tab} terisi sesuai pratinjau, dan sel lain tidak berubah.${nilai.length ? " Cocokkan 2-3 nilai dengan web." : ""}${ket}` });
   } catch (err) {
     await say({ fase: "gagal", teks: (step === "memulai" ? "" : `Gagal saat ${step}: `) + err.message + (mulaiTulis ? "\nSebagian sel sudah terisi. Klik Kembalikan untuk membatalkannya." : "") });
   } finally {

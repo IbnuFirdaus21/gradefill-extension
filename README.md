@@ -46,28 +46,31 @@ Do not delete or move that folder, or the extension will disappear.
 
 If the meeting number is not detected, choose it yourself (M1, M2, ...) next to the Ambil button. Everything stays saved even if you close the popup.
 
+To remove grades you have collected, click **Hapus** (Delete) under one of them, such as Posttest, or **Hapus semua nilai** (Delete all grades). This only clears them from GradeFill. The spreadsheet is not changed, and your assistant list is kept.
+
 You can also use **Impor file** (Import file). The file name must contain Pretest, Posttest, LA, or ACT.
 
-## C. Fill in Google Sheets
+## C. Enter assistants, class, and PJ (optional)
 
-1. Open the grade spreadsheet and click the tab for the meeting (for example **M5**).
-2. Click the extension icon, then **Cek dulu** (Check first). Nothing is filled in yet.
-3. Open each row of the preview. Anything that needs your attention is at the top.
-4. If everything looks right, click **Isi ... sel** (Fill ... cells). Do not touch the spreadsheet or click **Cancel** on the "debugging" bar until it is done.
-5. Compare 2-3 grades with the website. If something is wrong, click **Kembalikan pengisian terakhir** (Undo the last fill).
+You can skip this part. If you fill it in, it is checked and filled together with the grades.
 
-## D. Fill in assistants, class, and PJ
-
-This part works on its own. You do not need to collect any grades first.
-
-1. Open the meeting tab, for example **M5**, and click the extension icon.
-2. Under **Asisten, kelas, dan PJ** (Assistants, class, and PJ), enter which students each assistant graded. For example, No. `1` to `5` is Jamal and No. `6` to `15` is Anthony. The numbers are the ones in the **No.** column, not the spreadsheet row numbers. Click **Tambah asisten** (Add assistant) for another one.
-3. Click **Cek asisten, kelas, dan PJ** (Check), look at the preview, then click **Isi ... sel** (Fill ... cells).
+1. Under **Asisten, kelas, dan PJ** (Assistants, class, and PJ), enter which students each assistant graded. For example, No. `1` to `5` is Jamal and No. `6` to `15` is Anthony. The numbers are the ones in the **No.** column, not the spreadsheet row numbers.
+2. Click **Tambah asisten** (Add assistant) for another one.
+3. Enter **Kelas** (class) and **PJ** if they are not in the spreadsheet yet.
 
 - Names go into column H (**Nama Asisten Baris**). Students outside every range are left as they are.
-- **Kelas** (class) and **PJ** are only filled in on the **M1** tab, because the other tabs copy them from M1 with a formula.
-- Cells that already have a value are not changed unless **Timpa nilai yang sudah ada** (Overwrite existing grades) is ticked.
+- **Kelas and PJ are only filled in on the M1 tab.** The other tabs copy them from M1 with a formula. Open the **M1** tab and run section D once there. If your saved grades belong to another meeting, only Kelas and PJ are filled in on M1.
 - What you enter is remembered for the next meeting. Change it before moving to another class.
+
+## D. Fill in Google Sheets
+
+1. Open the grade spreadsheet and click the tab for the meeting (for example **M5**).
+2. Click the extension icon, then **Cek dulu** (Check first). Grades and assistants are checked together. Nothing is filled in yet.
+3. Open each row of the preview. Anything that needs your attention is at the top.
+4. If everything looks right, click **Isi ... sel** (Fill ... cells). Do not touch the spreadsheet or click **Cancel** on the "debugging" bar until it is done.
+5. Compare 2-3 grades with the website. If something is wrong, click **Kembalikan pengisian terakhir** (Undo the last fill). This undoes grades and assistants together.
+
+You can also fill in only the assistants, without getting any grades first.
 
 ## Filling rules
 
@@ -78,12 +81,12 @@ This part works on its own. You do not need to collect any grades first.
 | Submitted, not graded yet | Left empty |
 | Status not recognized | Left empty and reported |
 | Not in the data | Left empty and reported. Filled with 0 only if **Isi 0 untuk mahasiswa yang tidak ada di data** (Fill 0 for students not in the data) is ticked |
-| Cell already has a value | Not changed, unless **Timpa nilai yang sudah ada** (Overwrite existing grades) is ticked |
+| Cell already has a value | Not changed, unless **Timpa isi yang sudah ada** (Overwrite existing content, both grades and assistants) is ticked |
 
 - A 0 for missing work never overwrites an existing grade.
 - Columns filled: D = Posttest, E = Pretest, F = LA, G = K (ACT grade).
 - **Kembalikan** (Undo) only changes cells that still contain what the extension filled in. Old values are saved as they were displayed in the cell, so formulas and hidden decimals are not restored.
-- When you are done, click **Hapus semua data** (Delete all data) if you share the computer.
+- When you are done, click **Hapus semua data** (Delete all data, including the assistant list) if you share the computer.
 
 ## Two independent checks
 
