@@ -158,8 +158,28 @@ $("timpa").onchange = $("absen").onchange = async () => {
 let asisten = { baris: [] };
 async function simpanAsisten() {
   $("infoAsisten").textContent = "";
+  gambarRolling();
   await chrome.storage.local.set({ asisten });
   await batalkanPratinjau();
+}
+// Muncul begitu ada minimal dua asisten yang lengkap
+function gambarRolling() {
+  let posisi = [];
+  try { posisi = GF.posisiRolling(asisten.baris); } catch { /* masih diketik */ }
+  $("rolling").hidden = posisi.length < 2;
+  if (posisi.length < 2) return;
+  const { dari, sampai } = posisi[0].baris[0];
+  $("tanyaRolling").textContent = `Rolling: siapa yang pegang No. ${dari} sampai ${sampai}?`;
+  // asisten yang pegang dua kelompok muncul dua kali, jadi tulis urutan lengkapnya
+  const kembar = new Set(posisi.map(p => p.baris[0].nama)).size < posisi.length;
+  $("pilihRolling").replaceChildren(...posisi.map((p, i) => {
+    const t = buat("button", { type: "button", textContent: kembar ? p.baris.map(b => b.nama).join(", ") : p.baris[0].nama, onclick: () => {
+      asisten.baris = p.baris; gambarAsisten(); simpanAsisten();
+      $("pilihRolling").children[i].focus();
+    } });
+    t.setAttribute("aria-pressed", p.aktif);
+    return t;
+  }));
 }
 function gambarAsisten() {
   if (!asisten.baris.length) asisten.baris.push({ dari: "", sampai: "", nama: "" });
@@ -170,6 +190,7 @@ function gambarAsisten() {
     hapus.setAttribute("aria-label", `Hapus asisten ${i + 1}`);
     return buat("div", { className: "b" }, "No.", kotak("dari", "Dari nomor", { inputMode: "numeric", maxLength: 2 }), "sampai", kotak("sampai", "Sampai nomor", { inputMode: "numeric", maxLength: 2 }), kotak("nama", "Nama", { placeholder: "Nama asisten", maxLength: 60 }), hapus);
   }));
+  gambarRolling();
 }
 $("tambah").onclick = () => {
   const akhir = asisten.baris[asisten.baris.length - 1];

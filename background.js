@@ -273,6 +273,10 @@ async function run({ aksi, tabId, url, timpa, absenNol, sidik }) {
       step = "menyusun rencana";
       const isiKe = kepala.D2 === undefined ? null : kepala, rencana = GF.rencanaAsisten(rows, nomor, isiKe, tambahan, { timpa });
       cacat.push(...CEK.periksaAsisten(rows, nomor, isiKe, tambahan, rencana, { timpa }));
+      // Gampang lupa menggeser: ingatkan kalau pembagiannya sama dengan pertemuan yang terakhir diisi
+      const baru = rencana.flatMap(p => p.sel).filter(x => x.c === 6 && x.baru), dulu = cadangan.findLast(c => c.id === id && c.tab !== tab && c.sel.some(x => x.c === 6 && x.baru));
+      if (dulu && baru.length && baru.every(x => dulu.sel.some(y => y.c === 6 && y.i === x.i && y.baru === x.baru)))
+        catatan.push(`Pembagian asistennya sama dengan ${dulu.tab}. Kalau harusnya rolling, klik nama lain di bagian Rolling, lalu cek lagi.`);
       plans.push(...rencana);
     }
     const sidikBaru = GF.sidik(plans);

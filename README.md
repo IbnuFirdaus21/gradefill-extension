@@ -8,11 +8,11 @@ The extension's buttons and messages are in Indonesian. This guide shows them as
 
 ## Video: how to install
 
-https://github.com/user-attachments/assets/46cf21b6-1e4f-4c1d-9d6a-b5df016d57ca
+https://github.com/user-attachments/assets/1d5faba3-d349-47d3-a1f7-0b13b2576669
 
 ## Video: how to use
 
-https://github.com/user-attachments/assets/1aa0949e-4055-4605-ba33-264e94486faa
+https://github.com/user-attachments/assets/94912fbe-7cbc-40d9-b81d-ac820d74e91f
 
 Both videos have Indonesian captions and no sound.
 
@@ -56,11 +56,12 @@ You can skip this part. If you fill it in, it is checked and filled together wit
 
 1. Under **Asisten, kelas, dan PJ** (Assistants, class, and PJ), enter which students each assistant graded. For example, No. `1` to `5` is Jamal and No. `6` to `15` is Anthony. The numbers are the ones in the **No.** column, not the spreadsheet row numbers.
 2. Click **Tambah asisten** (Add assistant) for another one.
-3. Enter **Kelas** (class) and **PJ** if they are not in the spreadsheet yet.
+3. If the assistants rotate, use **Rolling: siapa yang pegang No. 1 sampai 13?** (Who has No. 1 to 13?). Click the name of the assistant who has the first group this meeting, and the others move along. The numbers stay the same. This box appears once at least two assistants are filled in.
+4. Enter **Kelas** (class) and **PJ** if they are not in the spreadsheet yet.
 
 - Names go into column H (**Nama Asisten Baris**). Students outside every range are left as they are.
 - **Kelas and PJ are only filled in on the M1 tab.** The other tabs copy them from M1 with a formula. Open the **M1** tab and run section D once there. If your saved grades belong to another meeting, only Kelas and PJ are filled in on M1.
-- What you enter is remembered for the next meeting. Change it before moving to another class.
+- What you enter is remembered for the next meeting, so usually one click under Rolling is enough. The preview warns you if the assistants are the same as in the last meeting you filled in. Change the numbers before moving to another class.
 
 ## D. Fill in Google Sheets
 

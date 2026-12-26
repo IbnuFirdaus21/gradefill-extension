@@ -52,3 +52,6 @@ input::placeholder{color:var(--redup);opacity:1}
 #infoAsisten{color:var(--awas)}#infoAsisten:empty{display:none}
 .judul{display:flex;justify-content:space-between;align-items:baseline}
 .s .teks{font-size:12px;padding:2px 0}
+#rolling{background:var(--dasar);border-radius:6px;padding:8px 10px;margin-top:10px}#rolling p{margin:0}#tanyaRolling{font-weight:600}
+#pilihRolling{display:flex;flex-wrap:wrap;gap:6px;margin:7px 0}#pilihRolling button{flex:1 1 30%;background:var(--bg);overflow-wrap:anywhere}
+#pilihRolling button[aria-pressed=true]{background:var(--aksen);border-color:var(--aksen);color:var(--di-aksen);font-weight:600}

@@ -33,7 +33,7 @@ test("rencana yang benar lolos, yang dirusak ketahuan", () => {
 
 // --- background.js asli dijalankan di atas Google Sheets tiruan ---
 const fs = require("node:fs"), vm = require("node:vm"), path = require("node:path");
-async function jalankan({ aksi = "isi", server = "ada", simpan = v => v, tampil = v => v, sebelumIsi = () => {}, asisten, nilai = !asisten, tab = "M5", awal = {}, timpa = false, isiBawah = "benar" } = {}) {
+async function jalankan({ aksi = "isi", server = "ada", simpan = v => v, tampil = v => v, sebelumIsi = () => {}, asisten, nilai = !asisten, tab = "M5", awal = {}, timpa = false, isiBawah = "benar", cadangan = [] } = {}) {
   // sel: yang disimpan di server; layar(): yang ikut tersalin ke clipboard
   const sel = { D2: "Kelas : ", D3: "PJ:", H4: "Nama Asisten Baris", A6: 1, A7: 2, A8: 3, A9: 4 }, H = "ABCDEFGH", GABUNG = { D2: "D2:Z2", D3: "D3:Z3", H4: "H4:H5" };
   rows.forEach((r, i) => r.forEach((v, c) => { if (v !== "") sel["BCDEFG"[c] + (i + 6)] = c === 1 ? v : +v; }));
@@ -77,7 +77,7 @@ async function jalankan({ aksi = "isi", server = "ada", simpan = v => v, tampil 
     }
     return {};
   };
-  const simpanan = { sumber: nilai ? { 2: { ...sumber[0], pertemuan: 5 } } : {}, asisten }, ctx = {
+  const simpanan = { sumber: nilai ? { 2: { ...sumber[0], pertemuan: 5 } } : {}, asisten, cadangan }, ctx = {
     console, structuredClone, setTimeout: f => setImmediate(f), chrome: {
       storage: { local: { get: async () => structuredClone(simpanan), set: async o => { Object.assign(simpanan, structuredClone(o)); } } },
       runtime: { onMessage: { addListener: f => { pendengar = f; } } },
@@ -227,4 +227,28 @@ test("isi ke bawah tidak melewati sel yang sudah berisi nama lain", async () => 
   const { st, sel } = await jalankan({ asisten: tiga, awal: { H7: "Sari" } });
   eq.equal(st.fase, "selesai", st.teks);
   eq.deepEqual([sel.H6, sel.H7, sel.H8], ["Jamal", "Sari", "Jamal"]);
+});
+
+// --- rolling ---
+const susun = b => b.map(x => `${x.dari}-${x.sampai} ${x.nama}`).join(", ");
+test("rolling: nomor tetap, nama bergeser, letak tombol tidak berubah", () => {
+  const b = [{ dari: "14", sampai: "26", nama: "Jamal" }, { dari: "1", sampai: "13", nama: "Anthony" }, { dari: "27", sampai: "38", nama: "Sari" }];
+  const awal = GF.posisiRolling(b);
+  eq.deepEqual(awal.map(p => susun(p.baris)), ["1-13 Anthony, 14-26 Jamal, 27-38 Sari", "1-13 Jamal, 14-26 Sari, 27-38 Anthony", "1-13 Sari, 14-26 Anthony, 27-38 Jamal"]);
+  eq.deepEqual(awal.map(p => p.aktif), [true, false, false]);
+  for (const p of awal) { // dari posisi mana pun pilihannya sama
+    const lagi = GF.posisiRolling(p.baris);
+    eq.deepEqual(lagi.map(x => susun(x.baris)), awal.map(x => susun(x.baris)));
+    eq.equal(lagi.findIndex(x => x.aktif), awal.indexOf(p));
+  }
+  eq.throws(() => GF.posisiRolling([{ dari: "1", sampai: "", nama: "Jamal" }]), /Lengkapi/);
+  eq.equal(GF.posisiRolling([{ dari: "1", sampai: "5", nama: "Jamal" }]).length, 1);
+  eq.equal(GF.posisiRolling([1, 2, 3].map(n => ({ dari: n, sampai: n, nama: n === 2 ? "Sari" : "Jamal" }))).length, 3);
+});
+test("diingatkan kalau pembagian asisten sama dengan pertemuan sebelumnya", async () => {
+  const lama = nama => [{ id: "abc", tab: "M4", sel: nama.map((n, i) => ({ sel: "H" + (i + 6), i, c: 6, npm: "", lama: "", baru: n })) }];
+  const cek = async cadangan => (await jalankan({ aksi: "cek", asisten: { baris: bagi }, cadangan })).st;
+  eq.match((await cek(lama(["Jamal", "Jamal", "Anthony"]))).teks, /sama dengan M4.*rolling/);
+  eq.equal((await cek(lama(["Anthony", "Jamal", "Jamal"]))).teks, "");
+  eq.equal((await cek([{ ...lama(["Jamal", "Jamal", "Anthony"])[0], id: "kelas-lain" }])).teks, "");
 });

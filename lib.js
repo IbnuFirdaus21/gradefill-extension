@@ -174,6 +174,15 @@ var GF = (() => {
   // Awalan seperti = atau + membuat Sheets menganggapnya rumus
   const cekNama = t => { if (!/^[\p{L}\d]/u.test(t) || /^[\d.,]+$/.test(t)) throw new Error(`"${t}" harus diawali huruf atau angka, dan tidak boleh angka saja.`); };
 
+  // Rolling: kelompok nomornya tetap, nama asistennya yang bergeser. Hasilnya semua posisi yang mungkin.
+  // Diurutkan menurut nama pertama, supaya letak tombolnya tidak pindah-pindah setelah diklik.
+  function posisiRolling(baris) {
+    const bagi = bagiAsisten(baris).sort((a, b) => a.dari - b.dari), n = bagi.length;
+    const kunci = x => x.map(b => b.nama).join("\n"), semua = new Map();
+    for (let k = 0; k < n; k++) { const x = bagi.map((b, i) => ({ ...b, nama: bagi[(i + k) % n].nama })); semua.set(kunci(x), x); }
+    return [...semua].sort(([a], [b]) => a < b ? -1 : 1).map(([k, x]) => ({ baris: x, aktif: k === kunci(bagi) }));
+  }
+
   // rows: isi B6:H100. nomor: isi kolom A baris yang sama. kepala: { D2, D3 }, hanya dikirim di tab M1.
   function rencanaAsisten(rows, nomor, kepala, { kelas, pj, baris } = {}, { timpa = false } = {}) {
     const bagi = bagiAsisten(baris), plans = [];
@@ -216,6 +225,6 @@ var GF = (() => {
   // Yang disetujui di pratinjau harus persis sama dengan yang diisi
   const sidik = plans => JSON.stringify(plans.map(p => [p.judul || p.col, p.sel.filter(x => x.baru !== null).map(x => [x.sel, x.npm, x.lama, x.baru])]));
 
-  return { COLS, BARIS_AWAL, NPM, angka, bacaStatus, gabung, bacaBaris, skalaKepala, KOL_EMAIL, KOL_NILAI, KOL_STATUS, dariFile, jenis, pertemuan, jumlah, tsv, sama, samaTampil, rencana, bagiAsisten, rencanaAsisten, sidik };
+  return { COLS, BARIS_AWAL, NPM, angka, bacaStatus, gabung, bacaBaris, skalaKepala, KOL_EMAIL, KOL_NILAI, KOL_STATUS, dariFile, jenis, pertemuan, jumlah, tsv, sama, samaTampil, rencana, bagiAsisten, posisiRolling, rencanaAsisten, sidik };
 })();
 if (typeof module !== "undefined") module.exports = GF;
