@@ -18,7 +18,7 @@ Both videos have English captions and no sound. GradeFill's own buttons are show
 
 ## A. Install (only once)
 
-1. On this GitHub page, click the green **Code** button, then **Download ZIP**.
+1. Download [gradefill-extension.zip](https://github.com/IbnuFirdaus21/gradefill-extension/releases/latest/download/gradefill-extension.zip). The video uses **Code** > **Download ZIP** instead, which works too.
 2. Find the ZIP in your Downloads folder, right-click it, and choose **Extract All**.
 3. Open Chrome, type `chrome://extensions` in the address bar, and press Enter.
 4. Turn on **Developer mode** (top right corner).
